@@ -11,7 +11,7 @@ export function NewCircleForm({ picker }: { picker: React.ReactNode }) {
       <div className="panel space-y-4">
         <div>
           <label htmlFor="name" className="label">Circle name</label>
-          <input id="name" name="name" required maxLength={80} className="field" placeholder="Greene Family Kitchen" />
+          <input id="name" name="name" required maxLength={80} className="field" placeholder="Smith Family Kitchen" />
         </div>
         <div>
           <label htmlFor="description" className="label">A line about it <span className="font-normal text-ink-soft">(optional)</span></label>
