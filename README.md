@@ -1,225 +1,60 @@
 # Circle Dish
 
-A private social network for culinary heritage and recipe sharing.
+A private, invite-only home for a family's recipes and the stories behind them.
 
-## 🏗️ Architecture
+**Stack:** one Next.js 16 app (App Router, server actions, React 19, Tailwind 4) on Vercel, talking directly to its own
+Supabase project (Auth, Postgres with row-level security, private Storage). "Snap a recipe card" uses a vision model
+through the Vercel AI Gateway. Invite email goes through Resend. There is no separate API server.
 
-Circle Dish uses a **Decoupled Monorepo** strategy:
-
-```
-CircleDish/
-├── frontend/          # Next.js application (Vercel)
-├── backend/           # Flask API (Railway)
-├── shared/            # Shared TypeScript types
-├── DEPLOYMENT.md      # Deployment checklist
-└── package.json       # Root scripts for development
-```
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-- **Node.js** 20+ and npm
-- **Python** 3.11+
-- **Git**
-
-### 1. Clone and Install
+## Run it locally
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/CircleDish.git
-cd CircleDish
-
-# Install root dependencies (concurrently)
+cp .env.example .env.local   # fill in the Supabase URL and publishable key
 npm install
-
-# Install frontend dependencies
-cd frontend && npm install && cd ..
-
-# Install backend dependencies
-cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-cd ..
+npm run dev                  # http://localhost:3000
 ```
 
-### 2. Configure Environment Variables
+Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 
-**Frontend** (`frontend/.env.local`):
-```bash
-cp frontend/.env.example frontend/.env.local
-# Edit frontend/.env.local with your values
+## Layout
+
+```
+src/app/                 routes (App Router)
+  (app)/                 signed-in pages: circles, recipes, account
+  recipes/[id]/cook      full-screen Cook mode (keeps the screen awake)
+  recipes/[id]/print     one clean page per recipe, original card optional
+  join/[token]           invite links
+  api/scan-card          photo of a recipe card -> AI draft
+  api/export             JSON export of your recipes (or a whole circle, for owners)
+src/lib/                 Supabase clients, recipe parsing, email, AI transcription
+src/proxy.ts             session refresh + sign-in gate (Next 16 "proxy", formerly middleware)
+supabase/migrations/     database schema, RLS, storage policies
+supabase/tests/          RLS isolation checks (run with psql; everything rolls back)
+tests/                   unit tests (node --test)
 ```
 
-**Backend** (`backend/.env`):
-```bash
-cp backend/.env.example backend/.env
-# Edit backend/.env with your values
-```
+## Data model and privacy rules
 
-### 3. Run Development Servers
+- **Circles** have an owner, admins and members. Creating a circle makes you its owner; an owner who leaves hands
+  ownership to the longest-standing admin (or member).
+- **Recipes** belong to their author and are *shared* (never copied) into circles via `recipe_circles`.
+  Visibility is `shareable` (default), `private`, or `public`. Public is blocked by the database until
+  `private.app_settings.public_recipes_enabled` is switched on. A published Shareable recipe can't go back to Private.
+- Anyone may bring **their own** recipes into any circle they belong to; others' recipes only if they're Shareable.
+- **Origin story, credit and the original card photo** travel with the recipe. **Comments, "Made it" notes, circle
+  stories and circle photos** belong to one circle.
+- **Leaving** a circle leaves your recipes in it. **Deleting your account** keeps your recipes (author cleared, name
+  kept). Owners/admins can edit recipes whose author is gone from all of the recipe's circles.
+- All policies call `SECURITY DEFINER` helpers in the `private` schema (`is_circle_member`, `can_view_recipe`, ...),
+  which avoids the self-referencing policy that broke the 2025 schema.
+- Photos live in the private `recipe-media` bucket under `<user id>/...` and are served with 1-hour signed URLs.
 
-**Option A: Run both services concurrently (recommended)**
-```bash
-npm run dev
-```
+## Setup checklist (one-time)
 
-**Option B: Run services separately**
-
-Terminal 1 - Backend:
-```bash
-cd backend
-source venv/bin/activate
-python app.py
-```
-
-Terminal 2 - Frontend:
-```bash
-cd frontend
-npm run dev
-```
-
-### 4. Validate Setup
-
-1. **Backend Health Check**: Visit http://localhost:5001/health
-   - Should return: `{"status": "healthy", "service": "Circle Dish API", "version": "1.0.0"}`
-
-2. **Frontend**: Visit http://localhost:3000
-   - Landing page should load
-
-3. **API Integration Test**: Visit http://localhost:3000/test-api
-   - Should show successful connection to backend
-
-## 📁 Project Structure
-
-### Frontend (`/frontend`)
-- **Framework**: Next.js 15 with App Router
-- **Styling**: Tailwind CSS with custom design system
-- **Typography**: Playfair Display (headings) + Inter (body)
-- **Deployment**: Vercel
-
-### Backend (`/backend`)
-- **Framework**: Flask with Flask-CORS
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth (coming soon)
-- **Deployment**: Railway
-
-### Shared (`/shared`)
-- TypeScript type definitions shared between frontend and backend
-
-## 🎨 Design System
-
-Circle Dish uses a **Professional Minimalist** design system:
-
-- **Primary Color**: `#1e3d58` (Navy)
-- **Surface Colors**: `#e8eef1`, `#43b0f1`
-- **Kitchen Accents**: Sage green, Terracotta, Slate
-- **Typography**: Playfair Display (headings), Inter (body)
-- **Layout**: Bento Box grid system with generous whitespace
-
-## 🔧 Available Scripts
-
-From the root directory:
-
-```bash
-npm run dev                 # Run both frontend and backend concurrently
-npm run dev:frontend        # Run only frontend
-npm run dev:backend         # Run only backend
-npm run install:all         # Install all dependencies
-npm run install:frontend    # Install frontend dependencies
-npm run install:backend     # Install backend dependencies
-npm run build:frontend      # Build frontend for production
-```
-
-## 📦 Deployment
-
-See **[DEPLOYMENT.md](./DEPLOYMENT.md)** for complete deployment instructions including:
-
-- Vercel setup for frontend
-- Railway setup for backend
-- Supabase configuration
-- Environment variables
-- CORS configuration
-- Post-deployment validation
-
-## 🗄️ Database Schema (Coming Soon)
-
-Tables:
-- `users` - User accounts
-- `circles` - Private groups
-- `circle_members` - Circle membership
-- `recipes` - Recipe data
-- `recipe_circles` - Recipe-circle associations
-- `comments` - Nested comments with photos
-- `invitations` - Circle invitations
-
-## 🔐 Security
-
-- Row Level Security (RLS) on all Supabase tables
-- CORS configured for specific origins only
-- Environment variables for all secrets
-- HTTPS enforced in production
-- Secure session management
-
-## 🛣️ Roadmap
-
-### Phase 1: MVP (Current)
-- [x] Landing page
-- [x] Design system
-- [x] Monorepo architecture
-- [ ] Authentication
-- [ ] Circle creation
-- [ ] Recipe upload
-
-### Phase 2: Social Features
-- [ ] Nested comments with photos
-- [ ] Recipe sharing across circles
-- [ ] Invitation system
-- [ ] Print optimization
-
-### Phase 3: Advanced Features
-- [ ] AI-powered recipe tagging
-- [ ] Ingredient scaling
-- [ ] Kitchen assistant integration
-- [ ] Mobile app
-
-## 📚 Documentation
-
-- [Frontend README](./frontend/README.md)
-- [Backend README](./backend/README.md)
-- [Deployment Guide](./DEPLOYMENT.md)
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📄 License
-
-ISC License
-
-## 👤 Author
-
-Jeremy Greene
-
-## 🆘 Troubleshooting
-
-### Backend won't start
-- Ensure Python virtual environment is activated
-- Check all dependencies are installed: `pip install -r requirements.txt`
-- Verify port 5001 is not in use
-
-### Frontend can't connect to backend
-- Ensure backend is running on port 5001
-- Check `NEXT_PUBLIC_API_URL` in `frontend/.env.local`
-- Verify CORS settings in `backend/.env`
-
-### CORS errors
-- Add your frontend URL to `CORS_ALLOWED_ORIGINS` in backend `.env`
-- Restart backend after changing CORS settings
-
-For more help, visit http://localhost:3000/test-api when both services are running.
+1. **Supabase Auth > URL configuration:** set Site URL to the production URL and add
+   `https://*-jimmyblazes-projects.vercel.app/**` and `http://localhost:3000/**` to the redirect allow list.
+2. **Supabase Auth > SMTP:** once Resend is set up, use Resend SMTP with a circledish.com sender (the built-in sender
+   is rate limited to a few emails an hour).
+3. **Vercel env vars:** see `.env.example`. AI Gateway authenticates with OIDC on Vercel.
+4. **Google sign-in (optional):** enable the Google provider in Supabase, then set `NEXT_PUBLIC_GOOGLE_SIGN_IN=true`.
+5. **Domain:** circledish.com stays at Hostinger until launch; then point its DNS at Vercel.
