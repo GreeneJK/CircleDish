@@ -31,6 +31,8 @@ export async function saveRecipe(_: FormState, formData: FormData): Promise<Form
   if (!title) return { error: "Give the recipe a name." };
   const ingredients = parseIngredients(String(formData.get("ingredients_text") ?? ""));
   const steps = parseSteps(String(formData.get("steps_text") ?? ""));
+  if (!existingId && !ingredients.some((sec) => sec.items.length)) return { error: "Add the ingredients." };
+  if (!existingId && !steps.some((sec) => sec.steps.length)) return { error: "Add the steps." };
   const visibility: "private" | "shareable" = formData.get("visibility") === "private" ? "private" : "shareable";
 
   const fields = {
@@ -98,6 +100,7 @@ export async function saveRecipe(_: FormState, formData: FormData): Promise<Form
 
   revalidatePath(`/recipes/${recipeId}`);
   revalidatePath("/recipes");
+  if (formData.get("stay") === "1") return { savedId: recipeId };
   const circle = backTo?.success ? backTo.data : circleIds[0];
   redirect(`/recipes/${recipeId}${circle ? `?circle=${circle}` : ""}`);
 }
