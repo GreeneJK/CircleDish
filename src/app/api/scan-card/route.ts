@@ -3,10 +3,11 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { isOwnPath, MEDIA_BUCKET } from "@/lib/media";
 import { transcribeCard } from "@/lib/scan-card";
+import { MAX_FILES_PER_PICK, mediaTypeFor } from "@/lib/files";
 
 export const maxDuration = 60;
 
-const body = z.object({ paths: z.array(z.string()).min(1).max(4) });
+const body = z.object({ paths: z.array(z.string()).min(1).max(MAX_FILES_PER_PICK) });
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -22,8 +23,8 @@ export async function POST(request: Request) {
   const images = [];
   for (const path of parsed.data.paths) {
     const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path);
-    if (error || !data) return NextResponse.json({ error: "Couldn't read the photo." }, { status: 400 });
-    images.push({ data: new Uint8Array(await data.arrayBuffer()), mediaType: data.type || "image/jpeg" });
+    if (error || !data) return NextResponse.json({ error: "Couldn't read that file." }, { status: 400 });
+    images.push({ data: new Uint8Array(await data.arrayBuffer()), mediaType: mediaTypeFor(path, data.type) });
   }
 
   try {
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   } catch (e) {
     console.error("scan-card failed", e);
     return NextResponse.json(
-      { error: "We couldn't read that card automatically. You can type it in next to the photo instead." },
+      { error: "We couldn't read that automatically. You can type it in next to the original instead." },
       { status: 502 },
     );
   }

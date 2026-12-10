@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { loadRecipe } from "@/lib/recipe-data";
 import { formatIngredient, formatMinutes } from "@/lib/recipe";
+import { isPdfPath } from "@/lib/files";
 import { PrintButton } from "./PrintButton";
 
 export const metadata: Metadata = { title: "Print" };
@@ -66,12 +67,19 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/re
         <p className="mt-6 text-xs text-neutral-500">From our Circle Dish recipe box</p>
       </article>
       {withOriginal &&
-        originals.map((p) => (
-          <div key={p.id} className="mt-6 break-before-page">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.url} alt="Original recipe card" className="mx-auto max-h-[9in]" />
-          </div>
-        ))}
+        originals.map((p) =>
+          isPdfPath(p.storage_path) ? (
+            <p key={p.id} className="mt-6 text-sm print:hidden">
+              The original is a PDF, so it prints on its own.{" "}
+              <a href={p.url} target="_blank" rel="noopener noreferrer" className="underline">Open the PDF to print it</a>.
+            </p>
+          ) : (
+            <div key={p.id} className="mt-6 break-before-page">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.url} alt="Original recipe card" className="mx-auto max-h-[9in]" />
+            </div>
+          ),
+        )}
     </div>
   );
 }
