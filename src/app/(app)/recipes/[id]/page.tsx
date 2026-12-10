@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { loadRecipe } from "@/lib/recipe-data";
 import { signPaths } from "@/lib/media";
+import { isPdfPath } from "@/lib/files";
+import { PdfTile } from "@/components/PhotoPicker";
 import { formatIngredient, formatMinutes } from "@/lib/recipe";
 import { removeRecipeFromCircle } from "../../circles/actions";
 import { deleteComment } from "../actions";
@@ -142,12 +144,19 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
               <div className="rounded-2xl border border-line bg-butter-soft p-3">
                 <p className="mb-2 px-1 text-sm font-semibold">The original</p>
                 <div className="space-y-3">
-                  {originals.map((p) => (
-                    <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.url} alt="Original recipe card" className="w-full rounded-lg" />
-                    </a>
-                  ))}
+                  {originals.map((p) =>
+                    isPdfPath(p.storage_path) ? (
+                      <div key={p.id} className="space-y-2">
+                        <object data={p.url} type="application/pdf" aria-label="Original recipe PDF" className="hidden h-[36rem] w-full rounded-lg bg-card sm:block" />
+                        <PdfTile url={p.url} name="Open the original PDF" className="h-24 w-full rounded-lg" />
+                      </div>
+                    ) : (
+                      <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.url} alt="Original recipe card" className="w-full rounded-lg" />
+                      </a>
+                    ),
+                  )}
                 </div>
               </div>
             )}

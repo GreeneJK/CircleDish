@@ -3,7 +3,8 @@ import { useActionState, useRef, useState } from "react";
 import { addComment } from "../actions";
 import { FormMessage } from "@/components/FormMessage";
 import { SubmitButton } from "@/components/SubmitButton";
-import { uploadPhoto } from "@/lib/upload";
+import { uploadMedia } from "@/lib/upload";
+import { acceptAttr } from "@/lib/files";
 
 export function CommentForm({ recipeId, circleId, userId }: { recipeId: string; circleId: string; userId: string }) {
   const [kind, setKind] = useState<"comment" | "made_it" | "story">("comment");
@@ -50,7 +51,7 @@ export function CommentForm({ recipeId, circleId, userId }: { recipeId: string; 
           {busy ? "Uploading…" : photo ? "Change photo" : "Add a photo"}
           <input
             type="file"
-            accept="image/*"
+            accept={acceptAttr(false)}
             className="sr-only"
             disabled={busy}
             onChange={async (e) => {
@@ -58,7 +59,10 @@ export function CommentForm({ recipeId, circleId, userId }: { recipeId: string; 
               if (!f) return;
               setBusy(true);
               try {
-                setPhoto({ path: await uploadPhoto(f, userId), url: URL.createObjectURL(f) });
+                const up = await uploadMedia(f, userId);
+                setPhoto({ path: up.path, url: up.url });
+              } catch {
+                // Leave the form as it was; the person can try another photo.
               } finally {
                 setBusy(false);
               }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireMember } from "@/lib/auth";
 import { isOwnPath } from "@/lib/media";
+import { isPdfPath } from "@/lib/files";
 import { parseIngredients, parseSteps, parseTags } from "@/lib/recipe";
 import type { FormState } from "@/components/FormMessage";
 
@@ -49,7 +50,7 @@ export async function saveRecipe(_: FormState, formData: FormData): Promise<Form
 
   const circleIds = formData.getAll("circle").map(String).filter((c) => uuid.safeParse(c).success);
   const originals = formData.getAll("original_photo").map(String).filter((p) => isOwnPath(p, userId));
-  const foods = formData.getAll("food_photo").map(String).filter((p) => isOwnPath(p, userId));
+  const foods = formData.getAll("food_photo").map(String).filter((p) => isOwnPath(p, userId) && !isPdfPath(p));
   const removePhotos = formData.getAll("remove_photo").map(String).filter((p) => uuid.safeParse(p).success);
   const backTo = formData.get("back_circle") ? uuid.safeParse(formData.get("back_circle")) : null;
 
@@ -117,7 +118,7 @@ export async function addComment(_: FormState, formData: FormData): Promise<Form
   const kind = z.enum(["comment", "made_it", "story"]).catch("comment").parse(formData.get("kind"));
   const body = String(formData.get("body") ?? "").trim().slice(0, 10000);
   const photo = String(formData.get("photo") ?? "");
-  const photoPath = photo && isOwnPath(photo, userId) ? photo : null;
+  const photoPath = photo && isOwnPath(photo, userId) && !isPdfPath(photo) ? photo : null;
   if (!body && !photoPath) return { error: "Write something or add a photo." };
 
   const { error } = await supabase

@@ -2,7 +2,8 @@
 import { useActionState, useState } from "react";
 import { saveRecipe } from "@/app/(app)/recipes/actions";
 import { FormMessage } from "@/components/FormMessage";
-import { PhotoPicker, type PickedPhoto } from "@/components/PhotoPicker";
+import { PdfTile, PhotoPicker, type PickedPhoto } from "@/components/PhotoPicker";
+import { isPdfPath } from "@/lib/files";
 import { SubmitButton } from "@/components/SubmitButton";
 
 export type EditorValues = {
@@ -118,14 +119,14 @@ export function RecipeEditor({
       if (!res.ok) throw new Error(json.error);
       const draft = json.draft as CardDraft;
       if (!draft.is_recipe) {
-        setReadError("That doesn't look like a recipe card. You can still type the recipe in below.");
+        setReadError("That doesn't look like a recipe. You can still type it in below.");
       } else {
         setV((prev) => draftToValues(draft, prev));
         setUnsure(draft.unsure ?? []);
         setRead(true);
       }
     } catch (e) {
-      setReadError(e instanceof Error && e.message ? e.message : "We couldn't read that card. You can type it in below.");
+      setReadError(e instanceof Error && e.message ? e.message : "We couldn't read that. You can type it in below.");
     } finally {
       setReading(false);
     }
@@ -143,17 +144,22 @@ export function RecipeEditor({
         <PhotoPicker
           name="original_photo"
           userId={userId}
-          label={snap ? "Photograph the recipe card" : "The original card or page (optional)"}
-          hint={snap ? "Take a photo of the front, and the back if it has writing. We keep it next to the typed recipe." : "A photo of the handwritten card, cookbook page or clipping. It's kept beside the recipe."}
+          label={snap ? "Photograph or upload the recipe" : "The original card or page (optional)"}
+          hint={
+            snap
+              ? "Take a photo of the front, and the back if it has writing, or upload photos or a PDF (up to 5 at once). We keep it next to the typed recipe."
+              : "Photos or a PDF of the handwritten card, cookbook page or clipping (up to 5 at once). It's kept beside the recipe."
+          }
           initial={originals}
           capture={snap}
-          max={4}
-          buttonText={snap ? "Take or choose a photo" : "Add the original"}
+          allowPdf
+          max={5}
+          buttonText={snap ? "Choose photos or a PDF" : "Add the original"}
           onChange={setCardPhotos}
         />
         {cardPhotos.some((p) => !p.id) && (
           <button type="button" className="btn-primary" onClick={() => readCard(cardPhotos)} disabled={reading}>
-            {reading ? "Reading the card… (about 20 seconds)" : read ? "Read the card again" : "Type it up for me"}
+            {reading ? "Reading it… (about 20 seconds)" : read ? "Read it again" : "Type it up for me"}
           </button>
         )}
         {readError && <p className="text-tomato">{readError}</p>}
@@ -170,10 +176,16 @@ export function RecipeEditor({
           {cardPhotos.length > 0 && (
             <aside className="mb-6 lg:sticky lg:top-20 lg:mb-0 lg:self-start">
               <div className="space-y-3 rounded-2xl border border-line bg-butter-soft p-3">
-                {cardPhotos.map((p) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={p.path} src={p.url} alt="Original recipe card" className="w-full rounded-lg" />
-                ))}
+                {cardPhotos.map((p) =>
+                  isPdfPath(p.path) ? (
+                    <object key={p.path} data={p.url} type="application/pdf" aria-label={p.name ?? "Original recipe PDF"} className="h-[32rem] w-full rounded-lg bg-card">
+                      <PdfTile url={p.url} name={p.name} className="h-40 w-full rounded-lg" />
+                    </object>
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={p.path} src={p.url} alt="Original recipe card" className="w-full rounded-lg" />
+                  ),
+                )}
               </div>
             </aside>
           )}
