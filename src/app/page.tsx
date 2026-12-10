@@ -33,7 +33,7 @@ export default async function Landing() {
         <div className="relative mx-auto w-full max-w-sm">
           <div className="absolute inset-0 translate-x-3 translate-y-3 rotate-2 rounded-2xl bg-butter" aria-hidden />
           <div className="relative -rotate-1 rounded-2xl border border-line bg-card p-6 shadow-lg">
-            <p className="credit">from Grandma Ruth, 1962</p>
+            <p className="credit">from Grandma Dolores, 1962</p>
             <h2 className="mt-1 text-2xl font-semibold">Sunday Lasagna</h2>
             <div className="mt-4 border-t border-dashed border-line pt-4 text-sm">
               <ul className="space-y-1">
@@ -51,7 +51,7 @@ export default async function Landing() {
       <section className="border-y border-line bg-card">
         <div className="mx-auto grid max-w-5xl gap-8 px-5 py-14 md:grid-cols-3">
           {[
-            ["Snap the card", "Photograph Grandma's handwritten card. Circle Dish types it up for you to check, and keeps the original beside it."],
+            ["Take a pic of the card", "Take a picture of Grandma's handwritten card, or upload a photo or PDF. Circle Dish types it up for you to check, and keeps the original beside it."],
             ["Share with your circle", "Invite the family by text or email. Every recipe stays private to the circles you share it with."],
             ["Cook from your phone", "Big steps, a screen that stays awake, and a place to say you made it, with a photo and a tip."],
           ].map(([title, body]) => (

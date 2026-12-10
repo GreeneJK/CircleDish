@@ -12,7 +12,7 @@ type Reading = { status: "reading" } | { status: "done"; draft: CardDraft } | { 
 const keyOf = (group: PickedPhoto[]) => group.map((p) => p.path).join("|");
 
 /**
- * Snap or upload recipes: each PDF is one recipe, photos together are one recipe (front and back)
+ * Take a pic or upload recipes: each PDF is one recipe, photos together are one recipe (front and back)
  * unless split. Every recipe is read as soon as its files are up, then reviewed one at a time.
  * Each recipe is saved when the person moves on, so closing the tab only loses the rest.
  */
@@ -192,7 +192,7 @@ export function BatchImport({
       {groups.length > 0 && (
         <section className="panel space-y-3">
           <h2 className="text-xl font-semibold">
-            {groups.length === 1 ? "1 recipe" : `${groups.length} recipes`}
+            {groups.length === 1 ? "1 recipe to add…" : `${groups.length} recipes to add…`}
           </h2>
           <ol className="space-y-2">
             {groups.map((g, i) => {

@@ -234,18 +234,19 @@ export function RecipeEditor({
               <label htmlFor="summary" className="label">A line about it <span className="font-normal text-ink-soft">(optional)</span></label>
               <input id="summary" name="summary" value={v.summary} onChange={set("summary")} maxLength={2000} className="field" placeholder="The one we make every Christmas Eve" />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <span id="minutes-unit" className="sr-only">in minutes</span>
+            <div className="grid grid-cols-3 items-start gap-3">
               <div>
-                <label htmlFor="servings" className="label">Serves</label>
+                <label htmlFor="servings" className="label whitespace-nowrap">Serves</label>
                 <input id="servings" name="servings" value={v.servings} onChange={set("servings")} maxLength={60} className={`field ${ring("servings")}`} placeholder="8" />
               </div>
               <div>
-                <label htmlFor="prep_minutes" className="label">Prep (min)</label>
-                <input id="prep_minutes" name="prep_minutes" value={v.prep_minutes} onChange={set("prep_minutes")} inputMode="numeric" className={`field ${ring("prep_minutes")}`} placeholder="20" />
+                <label htmlFor="prep_minutes" className="label whitespace-nowrap">Prep <span className="text-sm font-normal text-ink-soft">min</span></label>
+                <input id="prep_minutes" name="prep_minutes" value={v.prep_minutes} onChange={set("prep_minutes")} inputMode="numeric" className={`field ${ring("prep_minutes")}`} placeholder="20" aria-describedby="minutes-unit" />
               </div>
               <div>
-                <label htmlFor="cook_minutes" className="label">Cook (min)</label>
-                <input id="cook_minutes" name="cook_minutes" value={v.cook_minutes} onChange={set("cook_minutes")} inputMode="numeric" className={`field ${ring("cook_minutes")}`} placeholder="45" />
+                <label htmlFor="cook_minutes" className="label whitespace-nowrap">Cook <span className="text-sm font-normal text-ink-soft">min</span></label>
+                <input id="cook_minutes" name="cook_minutes" value={v.cook_minutes} onChange={set("cook_minutes")} inputMode="numeric" className={`field ${ring("cook_minutes")}`} placeholder="45" aria-describedby="minutes-unit" />
               </div>
             </div>
             {(flags.servings || flags.prep_minutes || flags.cook_minutes) && (
