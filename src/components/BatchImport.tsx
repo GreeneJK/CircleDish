@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PhotoPicker, type PickedPhoto } from "@/components/PhotoPicker";
 import { applyDraft, emptyValues, RecipeEditor } from "@/components/RecipeEditor";
-import { groupUploads, type CardDraft } from "@/lib/card-draft";
+import { groupUploads, normalizeDraft, type CardDraft } from "@/lib/card-draft";
 import { isPdfPath } from "@/lib/files";
 
 type Reading = { status: "reading" } | { status: "done"; draft: CardDraft } | { status: "failed"; error: string };
@@ -55,7 +55,7 @@ export function BatchImport({
         .then(async (res) => {
           const json = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(json.error || "We couldn't read that. You can type it in instead.");
-          const draft = json.draft as CardDraft;
+          const draft = normalizeDraft(json.draft);
           if (!draft.is_recipe) throw new Error("That doesn't look like a recipe. You can type it in, or skip it.");
           setReadings((r) => ({ ...r, [key]: { status: "done", draft } }));
         })

@@ -5,7 +5,7 @@ import { FormMessage } from "@/components/FormMessage";
 import { HighlightTextarea } from "@/components/HighlightTextarea";
 import { PdfTile, PhotoPicker, type PickedPhoto } from "@/components/PhotoPicker";
 import { SubmitButton } from "@/components/SubmitButton";
-import { draftFlags, draftToFields, type CardDraft, type DraftFields, type FieldFlags } from "@/lib/card-draft";
+import { draftFlags, draftToFields, normalizeDraft, type CardDraft, type DraftFields, type FieldFlags } from "@/lib/card-draft";
 import { isPdfPath } from "@/lib/files";
 
 export type EditorValues = DraftFields & { visibility: "private" | "shareable" };
@@ -120,7 +120,7 @@ export function RecipeEditor({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
-      const draft = json.draft as CardDraft;
+      const draft = normalizeDraft(json.draft);
       if (!draft.is_recipe) {
         setReadError("That doesn't look like a recipe. You can still type it in below.");
       } else {

@@ -65,3 +65,17 @@ test("finds hard-to-read words to highlight", () => {
   assert.deepEqual(unsureRanges("1 lb Ricotta\n2 c ricotta", ["ricotta"]), [[5, 12], [17, 24]]);
   assert.deepEqual(unsureRanges("abc", ["x", ""]), []);
 });
+
+test("an old or partial reading can't break the form", async () => {
+  const { normalizeDraft } = await import("../src/lib/card-draft.ts");
+  // What the reader returned before confidence and the extra fields existed.
+  const old = normalizeDraft({ is_recipe: true, title: "Pork", credit: "", servings: "4", prep_minutes: null, cook_minutes: 20,
+    ingredient_sections: [{ title: "", items: ["2 chops"] }], step_sections: [{ title: "", steps: ["Sear."] }], notes: "", unsure: [] });
+  const f = draftToFields(old, empty);
+  assert.equal(f.title, "Pork");
+  assert.equal(f.tags, "");
+  const flags = draftFlags(old, f);
+  assert.equal(flags.title, "unsure");
+  assert.equal(normalizeDraft(null).is_recipe, true);
+  assert.deepEqual(normalizeDraft({ ingredient_sections: "x" }).ingredient_sections, []);
+});

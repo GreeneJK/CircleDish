@@ -146,3 +146,46 @@ export function unsureRanges(text: string, unsure: string[]): [number, number][]
   }
   return merged;
 }
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
+const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const lvl = (v: unknown): "sure" | "unsure" | "missing" => (v === "sure" || v === "missing" ? v : "unsure");
+
+/**
+ * Accept whatever the reader sent back and fill any gaps, so an older server or a partial answer
+ * can never crash the review screen. Missing confidence counts as "unsure", so it gets checked.
+ */
+export function normalizeDraft(raw: unknown): CardDraft {
+  const d = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const c = (d.confidence && typeof d.confidence === "object" ? d.confidence : {}) as Record<string, unknown>;
+  const list = (v: unknown, key: "items" | "steps") =>
+    (Array.isArray(v) ? v : []).map((s) => {
+      const o = (s && typeof s === "object" ? s : {}) as Record<string, unknown>;
+      return { title: str(o.title), [key]: strs(o[key]) };
+    });
+  return {
+    is_recipe: d.is_recipe !== false,
+    title: str(d.title),
+    credit: str(d.credit),
+    credit_note: str(d.credit_note),
+    summary: str(d.summary),
+    origin_story: str(d.origin_story),
+    servings: str(d.servings),
+    prep_minutes: num(d.prep_minutes),
+    cook_minutes: num(d.cook_minutes),
+    ingredient_sections: list(d.ingredient_sections, "items") as CardDraft["ingredient_sections"],
+    step_sections: list(d.step_sections, "steps") as CardDraft["step_sections"],
+    notes: str(d.notes),
+    tags: strs(d.tags),
+    confidence: {
+      title: lvl(c.title),
+      credit: lvl(c.credit),
+      servings: lvl(c.servings),
+      times: lvl(c.times),
+      ingredients: lvl(c.ingredients),
+      steps: lvl(c.steps),
+    },
+    unsure: strs(d.unsure),
+  };
+}
