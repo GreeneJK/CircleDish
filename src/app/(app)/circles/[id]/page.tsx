@@ -4,6 +4,10 @@ import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { coverPhotos } from "@/lib/photos";
 import { RecipeCard } from "@/components/RecipeCard";
+import { FromFilter } from "@/components/FromFilter";
+
+/** Past this many "from" names, the chips become one dropdown. */
+const MAX_FROM_CHIPS = 4;
 
 export const metadata: Metadata = { title: "Circle" };
 
@@ -35,6 +39,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
     for (const t of row.recipes?.tags ?? []) tags.set(t, (tags.get(t) ?? 0) + 1);
     if (row.recipes?.credit_name) credits.set(row.recipes.credit_name, (credits.get(row.recipes.credit_name) ?? 0) + 1);
   }
+  const creditNames = [...credits.keys()].sort();
   const filtering = Boolean(q || tag || credit);
   const qs = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -67,11 +72,19 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
 
       {(credits.size > 0 || tags.size > 0) && (
         <div className="flex flex-wrap gap-2">
-          {[...credits.keys()].sort().map((c) => (
-            <Link key={`c-${c}`} href={qs({ from: credit === c ? undefined : c })} className={`chip ${credit === c ? "chip-on" : ""}`}>
-              from {c}
-            </Link>
-          ))}
+          {creditNames.length > MAX_FROM_CHIPS ? (
+            <FromFilter
+              names={creditNames}
+              current={credit}
+              hrefFor={Object.fromEntries([["", qs({ from: undefined })], ...creditNames.map((c) => [c, qs({ from: c })])])}
+            />
+          ) : (
+            creditNames.map((c) => (
+              <Link key={`c-${c}`} href={qs({ from: credit === c ? undefined : c })} className={`chip ${credit === c ? "chip-on" : ""}`}>
+                from {c}
+              </Link>
+            ))
+          )}
           {[...tags.keys()].sort().map((t) => (
             <Link key={`t-${t}`} href={qs({ tag: tag === t ? undefined : t })} className={`chip ${tag === t ? "chip-on" : ""}`}>
               #{t}
@@ -98,10 +111,10 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
           ) : (
             <div className="panel space-y-3 text-center">
               <p className="font-serif text-2xl">This circle&apos;s table is set and waiting.</p>
-              <p className="text-ink-soft">Add the first recipe, or snap a photo of a recipe card.</p>
-              <div className="flex flex-wrap justify-center gap-2">
-                <Link href={`/recipes/new?circle=${id}&mode=snap`} className="btn-primary">Snap a recipe card</Link>
-                <Link href={`/circles/${id}/bring`} className="btn-secondary">Bring recipes you already have</Link>
+              <p className="text-ink-soft">Add the first recipe, or take a pic of a recipe card.</p>
+              <div className="mx-auto flex max-w-sm flex-col gap-2">
+                <Link href={`/recipes/new?circle=${id}&mode=snap`} className="btn-primary w-full">Take a pic of a recipe card</Link>
+                <Link href={`/circles/${id}/bring`} className="btn-secondary w-full">Bring recipes you already have</Link>
               </div>
             </div>
           )}

@@ -23,7 +23,7 @@ export default async function AccountPage() {
       </section>
       <section className="panel space-y-3">
         <h2 className="text-xl font-semibold">Your recipes</h2>
-        <p className="text-ink-soft">Download a copy of every recipe you&apos;ve added.</p>
+        <p className="text-ink-soft">Download every recipe you&apos;ve added as a .zip file, with one ready-to-print PDF per recipe and the original cards included.</p>
         <a href="/api/export" className="btn-secondary">Export my recipes</a>
       </section>
       <section className="panel space-y-3">
