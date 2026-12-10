@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { draftFlags, draftToFields, groupUploads, unsureRanges, type CardDraft, type DraftFields } from "../src/lib/card-draft.ts";
+
+const empty: DraftFields = {
+  title: "", summary: "", credit_name: "", credit_note: "", origin_story: "", servings: "",
+  prep_minutes: "", cook_minutes: "", ingredients_text: "", steps_text: "", tags: "", notes: "",
+};
+
+const draft = (over: Partial<CardDraft> = {}): CardDraft => ({
+  is_recipe: true,
+  title: "Sunday Lasagna",
+  credit: "From the kitchen of Ruth",
+  credit_note: "Duluth, 1962",
+  summary: "",
+  origin_story: "Made every Christmas Eve.",
+  servings: "8",
+  prep_minutes: 20,
+  cook_minutes: 45,
+  ingredient_sections: [{ title: "", items: ["1 lb ricotta"] }, { title: "Sauce", items: ["1 can tomatoes"] }],
+  step_sections: [{ title: "", steps: ["Heat oven.", "Bake."] }],
+  notes: "",
+  tags: ["Pasta", "christmas"],
+  confidence: { title: "sure", credit: "sure", servings: "unsure", times: "missing", ingredients: "sure", steps: "unsure" },
+  unsure: ["ricotta"],
+  ...over,
+});
+
+test("fills every field the reader found", () => {
+  const f = draftToFields(draft(), empty);
+  assert.equal(f.title, "Sunday Lasagna");
+  assert.equal(f.credit_name, "Ruth");
+  assert.equal(f.credit_note, "Duluth, 1962");
+  assert.equal(f.origin_story, "Made every Christmas Eve.");
+  assert.equal(f.prep_minutes, "20");
+  assert.equal(f.ingredients_text, "1 lb ricotta\n\n## Sauce\n1 can tomatoes");
+  assert.equal(f.steps_text, "Heat oven.\nBake.");
+  assert.equal(f.tags, "pasta, christmas");
+});
+
+test("keeps what the person already typed in optional fields", () => {
+  const f = draftToFields(draft(), { ...empty, credit_name: "Nana", origin_story: "Our story" });
+  assert.equal(f.credit_name, "Nana");
+  assert.equal(f.origin_story, "Our story");
+});
+
+test("flags unsure fields and missing required ones", () => {
+  const d = draft({ step_sections: [] , confidence: { title: "sure", credit: "missing", servings: "unsure", times: "missing", ingredients: "sure", steps: "missing" } });
+  const flags = draftFlags(d, draftToFields(d, empty));
+  assert.equal(flags.servings, "unsure");
+  assert.equal(flags.steps_text, "missing");
+  assert.equal(flags.credit_name, undefined, "an optional field that's not on the page isn't flagged");
+  assert.equal(flags.prep_minutes, undefined);
+  assert.equal(flags.title, undefined);
+});
+
+test("each PDF is its own recipe; photos group unless split", () => {
+  const files = [{ path: "u/a.pdf" }, { path: "u/front.jpg" }, { path: "u/b.pdf" }, { path: "u/back.jpg" }];
+  assert.deepEqual(groupUploads(files, false).map((g) => g.map((f) => f.path)), [["u/a.pdf"], ["u/front.jpg", "u/back.jpg"], ["u/b.pdf"]]);
+  assert.equal(groupUploads(files, true).length, 4);
+  assert.deepEqual(groupUploads([], false), []);
+});
+
+test("finds hard-to-read words to highlight", () => {
+  assert.deepEqual(unsureRanges("1 lb Ricotta\n2 c ricotta", ["ricotta"]), [[5, 12], [17, 24]]);
+  assert.deepEqual(unsureRanges("abc", ["x", ""]), []);
+});

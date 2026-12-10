@@ -1,4 +1,5 @@
-export type FormState = { error?: string; ok?: string } | undefined;
+/** savedId is set when a save asked to stay on the page (the step-through import) instead of redirecting. */
+export type FormState = { error?: string; ok?: string; savedId?: string } | undefined;
 
 export function FormMessage({ state }: { state: FormState }) {
   if (!state) return null;

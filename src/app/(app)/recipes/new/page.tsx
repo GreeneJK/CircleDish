@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireMember } from "@/lib/auth";
 import { myCircles } from "@/lib/queries";
 import { RecipeEditor } from "@/components/RecipeEditor";
+import { BatchImport } from "@/components/BatchImport";
 
 export const metadata: Metadata = { title: "Add a recipe" };
 
@@ -13,6 +14,8 @@ export default async function NewRecipePage({ searchParams }: PageProps<"/recipe
   const circle = typeof sp.circle === "string" && circles.some((c) => c.id === sp.circle) ? sp.circle : undefined;
   const mode = sp.mode === "snap" ? "snap" : sp.mode === "type" ? "type" : undefined;
   const q = (m: string) => `/recipes/new?mode=${m}${circle ? `&circle=${circle}` : ""}`;
+
+  const selected = circle ? [circle] : circles.length === 1 ? [circles[0].id] : [];
 
   if (!circles.length) {
     return (
@@ -30,8 +33,8 @@ export default async function NewRecipePage({ searchParams }: PageProps<"/recipe
         <h1 className="text-3xl font-semibold">Add a recipe</h1>
         <div className="grid gap-4 sm:grid-cols-2">
           <Link href={q("snap")} className="panel block hover:border-tomato">
-            <h2 className="text-xl font-semibold text-tomato">Snap a recipe card</h2>
-            <p className="mt-1 text-ink-soft">Take a photo of a handwritten card or cookbook page. We&apos;ll type it up for you to check.</p>
+            <h2 className="text-xl font-semibold text-tomato">Snap or upload recipes</h2>
+            <p className="mt-1 text-ink-soft">Take photos of a handwritten card, or upload photos or PDFs (up to 5). We&apos;ll type each one up for you to check.</p>
           </Link>
           <Link href={q("type")} className="panel block hover:border-tomato">
             <h2 className="text-xl font-semibold">Type it in</h2>
@@ -46,15 +49,13 @@ export default async function NewRecipePage({ searchParams }: PageProps<"/recipe
     <div className="space-y-6">
       <div>
         <Link href={`/recipes/new${circle ? `?circle=${circle}` : ""}`} className="text-sm text-ink-soft">← Add a recipe</Link>
-        <h1 className="mt-1 text-3xl font-semibold">{mode === "snap" ? "Snap a recipe card" : "Type in a recipe"}</h1>
+        <h1 className="mt-1 text-3xl font-semibold">{mode === "snap" ? "Snap or upload recipes" : "Type in a recipe"}</h1>
       </div>
-      <RecipeEditor
-        userId={userId}
-        circles={circles}
-        selectedCircles={circle ? [circle] : circles.length === 1 ? [circles[0].id] : []}
-        backCircle={circle}
-        snap={mode === "snap"}
-      />
+      {mode === "snap" ? (
+        <BatchImport userId={userId} circles={circles} selectedCircles={selected} backCircle={circle} />
+      ) : (
+        <RecipeEditor userId={userId} circles={circles} selectedCircles={selected} backCircle={circle} />
+      )}
     </div>
   );
 }
