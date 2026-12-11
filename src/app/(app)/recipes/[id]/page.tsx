@@ -7,6 +7,7 @@ import { signPaths } from "@/lib/media";
 import { isPdfPath } from "@/lib/files";
 import { PdfTile } from "@/components/PhotoPicker";
 import { formatMinutes } from "@/lib/recipe";
+import { visibleTags } from "@/lib/labels";
 import { removeRecipeFromCircle } from "../../circles/actions";
 import { deleteComment } from "../actions";
 import { CommentForm } from "./CommentForm";
@@ -28,12 +29,14 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
   const circleId = typeof sp.circle === "string" && circles.some((c) => c.id === sp.circle) ? sp.circle : circles[0]?.id;
   const circle = circles.find((c) => c.id === circleId);
 
-  const [{ data: comments }, { data: circlePhotos }] = circleId
+  const [{ data: comments }, { data: circlePhotos }, { data: hiddenRows }] = circleId
     ? await Promise.all([
         supabase.from("recipe_comments").select("*").eq("recipe_id", id).eq("circle_id", circleId).order("created_at"),
         supabase.from("recipe_photos").select("*").eq("recipe_id", id).eq("circle_id", circleId).order("created_at"),
+        supabase.from("circle_hidden_tags").select("tag").eq("circle_id", circleId),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }];
+  const tags = visibleTags(recipe.tags, new Set((hiddenRows ?? []).map((h) => h.tag)));
   const urls = await signPaths(supabase, [...(comments ?? []).map((c) => c.photo_path), ...(circlePhotos ?? []).map((p) => p.storage_path)]);
   const madeItCount = (comments ?? []).filter((c) => c.kind === "made_it").length;
   const q = circleId ? `?circle=${circleId}` : "";
@@ -137,9 +140,9 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
               <p className="whitespace-pre-line">{recipe.notes}</p>
             </section>
           )}
-          {recipe.tags.length > 0 && (
+          {tags.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {recipe.tags.map((t) => (
+              {tags.map((t) => (
                 <Link key={t} href={circleId ? `/circles/${circleId}?tag=${encodeURIComponent(t)}` : "#"} className="chip">#{t}</Link>
               ))}
             </div>

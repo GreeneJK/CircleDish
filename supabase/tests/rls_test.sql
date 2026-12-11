@@ -92,6 +92,37 @@ select pg_temp.check(public.accept_invite('test-invite-token') = '10000000-0000-
 select pg_temp.check((select count(*) from public.recipes) = 2, 'member sees both circle recipes');
 select pg_temp.check((select count(*) from public.profiles) = 2, 'member sees circle-mate profiles');
 
+-- Labels: only the owner removes or puts back a label; members only see the list
+do $$ begin
+  begin
+    insert into public.circle_hidden_tags (circle_id, tag, hidden_by) values
+      ('10000000-0000-0000-0000-000000000001', 'easy', auth.uid());
+    raise exception 'RLS CHECK FAILED: member removed a label';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.circle_hidden_tags (circle_id, tag, hidden_by) values
+  ('10000000-0000-0000-0000-000000000001', 'easy', auth.uid()),
+  ('10000000-0000-0000-0000-000000000001', 'weeknight', auth.uid());
+do $$ begin
+  begin
+    insert into public.circle_hidden_tags (circle_id, tag, hidden_by) values ('10000000-0000-0000-0000-000000000001', ' Easy', auth.uid());
+    raise exception 'RLS CHECK FAILED: label stored without normalising';
+  exception when check_violation then null;
+  end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) from public.circle_hidden_tags) = 2, 'member sees removed labels');
+delete from public.circle_hidden_tags where tag = 'easy';
+select pg_temp.check((select count(*) from public.circle_hidden_tags) = 2, 'member cannot put a label back');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from public.circle_hidden_tags) = 0, 'outsider cannot see removed labels');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+delete from public.circle_hidden_tags where tag = 'weeknight';
+select pg_temp.check((select count(*) from public.circle_hidden_tags) = 1, 'owner puts a label back');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+
 -- B comments in the family circle
 insert into public.recipe_comments (recipe_id, circle_id, author_id, kind, body) values
   ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', auth.uid(), 'made_it', 'Made it Sunday!');

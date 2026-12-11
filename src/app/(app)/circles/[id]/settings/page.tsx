@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { deleteCircle, leaveCircle, removeMember, setMemberRole, transferOwnership } from "../../actions";
 import { CircleDetailsForm } from "./CircleDetailsForm";
+import { removeLabel, restoreLabel } from "./label-actions";
+import { countLabels } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "Circle settings" };
 
@@ -22,6 +24,15 @@ export default async function CircleSettingsPage({ params, searchParams }: PageP
   const isOwner = myRole === "owner";
   const isAdmin = isOwner || myRole === "admin";
 
+  const [{ data: tagRows }, { data: hiddenRows }] = isOwner
+    ? await Promise.all([
+        supabase.from("recipe_circles").select("recipes(tags)").eq("circle_id", id),
+        supabase.from("circle_hidden_tags").select("tag").eq("circle_id", id).order("tag"),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const removed = (hiddenRows ?? []).map((h) => h.tag);
+  const labels = countLabels((tagRows ?? []).map((r) => r.recipes?.tags), new Set(removed));
+
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
@@ -33,6 +44,52 @@ export default async function CircleSettingsPage({ params, searchParams }: PageP
         <section className="panel">
           <h2 className="mb-4 text-xl font-semibold">Details</h2>
           <CircleDetailsForm circle={circle} />
+        </section>
+      )}
+
+      {isOwner && (
+        <section className="panel space-y-4" aria-labelledby="labels-heading">
+          <div>
+            <h2 id="labels-heading" className="text-xl font-semibold">Labels</h2>
+            <p className="hint mt-1">
+              Remove a label you don&apos;t need and it disappears from this circle&apos;s filters and recipe pages, now and on recipes added later.
+              The recipes themselves aren&apos;t changed, and other circles still see their labels. Only you, as the owner, see this.
+            </p>
+          </div>
+          {labels.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {labels.map(({ tag, count }) => (
+                <li key={tag}>
+                  <form action={removeLabel} className="chip gap-1 pr-1">
+                    <input type="hidden" name="circle_id" value={id} />
+                    <input type="hidden" name="tag" value={tag} />
+                    <span>#{tag}</span>
+                    <span className="text-ink-soft">{count}</span>
+                    <button className="ml-1 inline-flex size-7 items-center justify-center rounded-full text-lg text-tomato hover:bg-tomato/10" aria-label={`Remove label ${tag}`} title="Remove label">×</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-ink-soft">{removed.length ? "Every label here has been removed." : "No labels yet. They show up as recipes get tags."}</p>
+          )}
+          {removed.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="font-semibold">Removed labels</h3>
+              <ul className="flex flex-wrap gap-2">
+                {removed.map((tag) => (
+                  <li key={tag}>
+                    <form action={restoreLabel} className="chip gap-1 pr-1 text-ink-soft">
+                      <input type="hidden" name="circle_id" value={id} />
+                      <input type="hidden" name="tag" value={tag} />
+                      <span className="line-through">#{tag}</span>
+                      <button className="ml-1 rounded-full px-1.5 text-sm text-tomato underline" aria-label={`Put back label ${tag}`}>Put back</button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
 

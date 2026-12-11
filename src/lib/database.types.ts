@@ -81,6 +81,15 @@ export type Database = {
           { foreignKeyName: "circle_members_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ];
       };
+      circle_hidden_tags: {
+        Row: { circle_id: string; hidden_at: string; hidden_by: string | null; tag: string };
+        Insert: { circle_id: string; hidden_at?: string; hidden_by?: string | null; tag: string };
+        Update: { circle_id?: string; hidden_at?: string; hidden_by?: string | null; tag?: string };
+        Relationships: [
+          { foreignKeyName: "circle_hidden_tags_circle_id_fkey"; columns: ["circle_id"]; isOneToOne: false; referencedRelation: "circles"; referencedColumns: ["id"] },
+          { foreignKeyName: "circle_hidden_tags_hidden_by_fkey"; columns: ["hidden_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ];
+      };
       circles: {
         Row: {
           cover_path: string | null;
