@@ -37,3 +37,18 @@ test("parses steps and strips numbering", () => {
 test("normalises tags", () => {
   assert.deepEqual(parseTags("Pasta, sunday , pasta,,"), ["pasta", "sunday"]);
 });
+
+test("semicolons split items on one line, but not inside brackets", () => {
+  const ing = parseIngredients("1 crust; 1 filling");
+  assert.deepEqual(ing[0].items.map((i) => i.item), ["crust", "filling"]);
+  assert.equal(parseIngredients("1 cup butter (2 sticks; softened)")[0].items.length, 1);
+  assert.deepEqual(parseSteps("Fill.; Bake."), [{ title: null, steps: ["Fill.", "Bake."] }]);
+});
+
+test("eight lines stay eight items through save and edit", () => {
+  const text = ["1 1/2 cups flour", "3 1/2 tsp baking powder", "1 tsp salt", "1 tbsp sugar", "1 1/4 cups milk", "1 egg", "3 tbsp butter, melted", "1 cup water"].join("\n");
+  const parsed = parseIngredients(text);
+  assert.equal(parsed[0].items.length, 8);
+  assert.equal(ingredientsToText(parsed), text);
+  assert.equal(ingredientsToText(parseIngredients(ingredientsToText(parsed))), text);
+});

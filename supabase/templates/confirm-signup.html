@@ -1,0 +1,22 @@
+<!--
+  Supabase Auth > Email Templates > "Confirm signup".
+  Subject: Your Circle Dish sign-in link
+
+  First-time sign-ins get this email instead of the "Magic Link" one. The sign-in page promises a
+  "sign-in link", so the subject and heading say that too (muse AUTH-01).
+-->
+<div style="font-family: Georgia, 'Times New Roman', serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #2b2420;">
+  <h1 style="font-size: 26px; margin: 0 0 12px;">Your Circle Dish sign-in link</h1>
+  <p style="font-size: 17px; line-height: 1.5; margin: 0 0 20px;">
+    Tap the button to sign in. Since this is your first time, it also confirms your email address.
+  </p>
+  <p style="margin: 0 0 24px;">
+    <a href="{{ .ConfirmationURL }}"
+       style="display: inline-block; background: #b5452b; color: #ffffff; text-decoration: none; font-family: Arial, sans-serif; font-weight: bold; font-size: 17px; padding: 14px 24px; border-radius: 999px;">
+      Sign in to Circle Dish
+    </a>
+  </p>
+  <p style="font-size: 14px; line-height: 1.5; color: #6b605a; margin: 0;">
+    The link works once and expires in an hour. If you didn't ask to sign in, you can ignore this email.
+  </p>
+</div>

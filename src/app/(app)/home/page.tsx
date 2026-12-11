@@ -1,20 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireMember } from "@/lib/auth";
+import { myCircles } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Your circles" };
 
 export default async function HomePage() {
   const { supabase, profile, userId } = await requireMember("/home");
-  const { data: memberships } = await supabase
-    .from("circle_members")
-    .select("role, circles(id, name, description, recipe_circles(count), circle_members(count))")
-    .eq("user_id", userId)
-    .order("joined_at", { ascending: true });
-
-  const circles = (memberships ?? [])
-    .map((m) => ({ role: m.role, circle: m.circles }))
-    .filter((m): m is { role: typeof m.role; circle: NonNullable<typeof m.circle> } => Boolean(m.circle));
+  const [labelled, { data: extra }] = await Promise.all([
+    myCircles(supabase, userId),
+    supabase.from("circles").select("id, description, recipe_circles(count)"),
+  ]);
+  const more = new Map((extra ?? []).map((c) => [c.id, c]));
+  const circles = labelled.map((c) => ({ role: c.role, circle: { ...c, description: more.get(c.id)?.description ?? null, recipes: more.get(c.id)?.recipe_circles?.[0]?.count ?? 0 } }));
 
   return (
     <div className="space-y-8">
@@ -25,12 +23,13 @@ export default async function HomePage() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         {circles.map(({ circle, role }) => {
-          const recipes = circle.recipe_circles?.[0]?.count ?? 0;
-          const members = circle.circle_members?.[0]?.count ?? 0;
+          const recipes = circle.recipes;
+          const members = circle.members.length;
           return (
             <Link key={circle.id} href={`/circles/${circle.id}`} className="panel block transition hover:border-tomato">
               <h2 className="text-2xl font-semibold">{circle.name}</h2>
               {circle.description && <p className="mt-1 line-clamp-2 text-ink-soft">{circle.description}</p>}
+              {(circle.detail || circle.people) && <p className="mt-1 text-sm text-ink">{circle.detail || circle.people}</p>}
               <p className="mt-3 text-sm text-ink-soft">
                 {recipes} {recipes === 1 ? "recipe" : "recipes"} · {members} {members === 1 ? "person" : "people"}
                 {role !== "member" && <span className="ml-2 rounded-full bg-butter-soft px-2 py-0.5 text-ink">{role}</span>}

@@ -5,7 +5,18 @@ import { FormMessage } from "@/components/FormMessage";
 import { HighlightTextarea } from "@/components/HighlightTextarea";
 import { PdfTile, PhotoPicker, type PickedPhoto } from "@/components/PhotoPicker";
 import { SubmitButton } from "@/components/SubmitButton";
-import { draftFlags, draftToFields, normalizeDraft, type CardDraft, type DraftFields, type FieldFlags } from "@/lib/card-draft";
+import {
+  draftCheckNotes,
+  draftFlags,
+  draftGuesses,
+  draftToFields,
+  normalizeDraft,
+  unsureRanges,
+  type CardDraft,
+  type CheckNote,
+  type DraftFields,
+  type FieldFlags,
+} from "@/lib/card-draft";
 import { isPdfPath } from "@/lib/files";
 
 export type EditorValues = DraftFields & { visibility: "private" | "shareable" };
@@ -29,7 +40,13 @@ export const emptyValues: EditorValues = {
 /** Apply a reading to the form: returns the filled values, which fields to highlight and the hard-to-read words. */
 export function applyDraft(d: CardDraft, prev: EditorValues) {
   const values = draftToFields(d, prev);
-  return { values, flags: draftFlags(d, values), unsure: d.unsure ?? [] };
+  return {
+    values,
+    flags: draftFlags(d, values),
+    unsure: d.unsure ?? [],
+    checks: draftCheckNotes(d),
+    guesses: draftGuesses(d, values),
+  };
 }
 
 /** When the editor is one step of a multi-recipe import. */
@@ -53,6 +70,8 @@ export function RecipeEditor({
   foods = [],
   initialFlags = {},
   initialUnsure = [],
+  initialChecks = [],
+  initialGuesses = [],
   readNote,
   initiallyRead = false,
   batch,
@@ -60,7 +79,7 @@ export function RecipeEditor({
   userId: string;
   recipeId?: string;
   initial?: EditorValues;
-  circles: { id: string; name: string }[];
+  circles: { id: string; name: string; detail?: string }[];
   selectedCircles: string[];
   backCircle?: string;
   isAuthor?: boolean;
@@ -69,6 +88,10 @@ export function RecipeEditor({
   foods?: PickedPhoto[];
   initialFlags?: FieldFlags;
   initialUnsure?: string[];
+  /** What the reader wants checked (cross-outs, substitutions). Shown while checking, never saved. */
+  initialChecks?: CheckNote[];
+  /** Fields the reader guessed rather than copied. */
+  initialGuesses?: (keyof DraftFields)[];
   /** A message about the automatic reading, shown above the form. */
   readNote?: string | null;
   /** The form was filled by the reader before it opened. */
@@ -79,6 +102,8 @@ export function RecipeEditor({
   const [v, setV] = useState<EditorValues>(initial);
   const [flags, setFlags] = useState<FieldFlags>(initialFlags);
   const [unsure, setUnsure] = useState<string[]>(initialUnsure);
+  const [checks, setChecks] = useState<CheckNote[]>(initialChecks);
+  const [guesses, setGuesses] = useState<(keyof DraftFields)[]>(initialGuesses);
   const [cardPhotos, setCardPhotos] = useState<PickedPhoto[]>(originals);
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
@@ -98,6 +123,7 @@ export function RecipeEditor({
   const set = (k: keyof DraftFields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const value = e.target.value;
     setV((prev) => ({ ...prev, [k]: value }));
+    setGuesses((g) => (g.includes(k) ? g.filter((x) => x !== k) : g));
     // Editing a field counts as checking it, unless a required field was emptied.
     setFlags((f) => {
       if (!f[k]) return f;
@@ -128,6 +154,8 @@ export function RecipeEditor({
         setV(applied.values);
         setFlags(applied.flags);
         setUnsure(applied.unsure);
+        setChecks(applied.checks);
+        setGuesses(applied.guesses);
         setRead(true);
       }
     } catch (e) {
@@ -150,6 +178,16 @@ export function RecipeEditor({
     return null;
   };
   const flagged = Object.keys(flags).length;
+  const highlighted = unsure.length > 0 && unsureRanges(`${v.ingredients_text}\n${v.steps_text}`, unsure).length > 0;
+  const guessed = (k: keyof DraftFields) =>
+    guesses.includes(k) ? (
+      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-butter-soft px-2 py-0.5 align-middle text-xs font-normal text-ink">
+        We guessed this
+        <button type="button" className="underline" onClick={() => setGuesses((g) => g.filter((x) => x !== k))} aria-label="Looks right">
+          OK
+        </button>
+      </span>
+    ) : null;
   // Point out empty required fields once the reader has filled the form (a blank typed form stays calm).
   const checkRequired = !recipeId && (read || Boolean(batch));
   const lastStep = batch && batch.index === batch.total - 1;
@@ -188,8 +226,22 @@ export function RecipeEditor({
               {flagged
                 ? "Fields outlined in red are needed and need a look. Yellow ones are optional but we weren't sure of them."
                 : "We were sure of everything we found, but give it a quick look."}
-              {unsure.length > 0 && " Words we couldn't quite read are highlighted in the ingredients and steps."}
+              {highlighted && " Words we couldn't quite read are highlighted in yellow."}
+              {guesses.length > 0 && " Fields marked \u201cWe guessed this\u201d aren't written on the card."}
             </p>
+            {checks.length > 0 && (
+              <div className="mt-3">
+                <p className="text-sm font-semibold">What we changed or want you to check</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
+                  {checks.map((c, i) => (
+                    <li key={i}>{c.note}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {unsure.length > 0 && !highlighted && (
+              <p className="mt-2 text-sm">Hard to read: {unsure.map((w) => `\u201c${w}\u201d`).join(", ")}.</p>
+            )}
           </div>
         )}
       </section>
@@ -215,29 +267,29 @@ export function RecipeEditor({
         <div className="space-y-6">
           <section className="panel space-y-4">
             <div>
-              <label htmlFor="title" className="label">Recipe name</label>
+              <label htmlFor="title" className="label">Recipe name{guessed("title")}</label>
               <input id="title" name="title" value={v.title} onChange={set("title")} required maxLength={200} className={`field text-xl ${ring("title", true)}`} placeholder="Sunday Lasagna" />
               {note("title", true)}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="credit_name" className="label">Who it&apos;s from</label>
+                <label htmlFor="credit_name" className="label">Who it&apos;s from{guessed("credit_name")}</label>
                 <input id="credit_name" name="credit_name" value={v.credit_name} onChange={set("credit_name")} maxLength={120} className={`field ${ring("credit_name")}`} placeholder="Grandma Ruth" />
                 {note("credit_name") ?? <p className="hint">They don&apos;t need an account.</p>}
               </div>
               <div>
-                <label htmlFor="credit_note" className="label">When or where <span className="font-normal text-ink-soft">(optional)</span></label>
+                <label htmlFor="credit_note" className="label">When or where <span className="font-normal text-ink-soft">(optional)</span>{guessed("credit_note")}</label>
                 <input id="credit_note" name="credit_note" value={v.credit_note} onChange={set("credit_note")} maxLength={200} className={`field ${ring("credit_note")}`} placeholder="Duluth, 1962" />
               </div>
             </div>
             <div>
-              <label htmlFor="summary" className="label">A line about it <span className="font-normal text-ink-soft">(optional)</span></label>
+              <label htmlFor="summary" className="label">A line about it <span className="font-normal text-ink-soft">(optional)</span>{guessed("summary")}</label>
               <input id="summary" name="summary" value={v.summary} onChange={set("summary")} maxLength={2000} className="field" placeholder="The one we make every Christmas Eve" />
             </div>
             <span id="minutes-unit" className="sr-only">in minutes</span>
             <div className="grid grid-cols-3 items-start gap-3">
               <div>
-                <label htmlFor="servings" className="label whitespace-nowrap">Serves</label>
+                <label htmlFor="servings" className="label whitespace-nowrap">Serves{guessed("servings")}</label>
                 <input id="servings" name="servings" value={v.servings} onChange={set("servings")} maxLength={60} className={`field ${ring("servings")}`} placeholder="8" />
               </div>
               <div>
@@ -267,10 +319,11 @@ export function RecipeEditor({
             </div>
             <div>
               <label htmlFor="notes" className="label">Notes and tips <span className="font-normal text-ink-soft">(optional)</span></label>
-              <textarea id="notes" name="notes" value={v.notes} onChange={set("notes")} rows={3} className="field" />
+              <textarea id="notes" name="notes" value={v.notes} onChange={set("notes")} rows={3} className={`field ${ring("notes")}`} />
+              {note("notes")}
             </div>
             <div>
-              <label htmlFor="tags" className="label">Tags <span className="font-normal text-ink-soft">(optional)</span></label>
+              <label htmlFor="tags" className="label">Tags <span className="font-normal text-ink-soft">(optional)</span>{guesses.includes("tags") && <span className="ml-2 rounded-full bg-butter-soft px-2 py-0.5 text-xs font-normal">Suggested</span>}</label>
               <input id="tags" name="tags" value={v.tags} onChange={set("tags")} className="field" placeholder="christmas, pasta, make-ahead" />
               <p className="hint">Separate with commas.</p>
             </div>
@@ -302,7 +355,10 @@ export function RecipeEditor({
                           onChange={(e) => setChosen((cur) => (e.target.checked ? [...cur, c.id] : cur.filter((x) => x !== c.id)))}
                           className="size-5 accent-tomato"
                         />
-                        {c.name}
+                        <span>
+                          {c.name}
+                          {c.detail && <span className="block text-sm text-ink-soft">{c.detail}</span>}
+                        </span>
                       </label>
                     ))}
                     {needsCircle && <p className="text-sm font-semibold text-tomato">Choose at least one circle.</p>}

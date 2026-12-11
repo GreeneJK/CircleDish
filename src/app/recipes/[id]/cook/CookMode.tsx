@@ -57,9 +57,26 @@ export function CookMode({
     <div className="mx-auto max-w-3xl px-4 pb-16 text-[1.35rem] leading-relaxed">
       <header className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-paper/95 px-4 py-3 backdrop-blur">
         <Link href={backHref} className="btn-quiet text-base">✕ Done</Link>
-        <span className="text-base text-ink-soft">
-          {awake === "on" ? "Screen stays on" : awake === "unsupported" ? "Tip: turn off auto-lock while cooking" : ""}
+        {totalSteps > 0 && (
+          <span className="text-base font-semibold" aria-live="polite">
+            {doneStep.size >= totalSteps ? `All ${totalSteps} steps done` : `Step ${doneStep.size + 1} of ${totalSteps}`}
+          </span>
+        )}
+        <span className="text-right text-sm text-ink-soft">
+          {awake === "on" ? "Screen stays on" : awake === "unsupported" ? "Tip: turn off auto-lock" : ""}
         </span>
+        {totalSteps > 0 && (
+          <div
+            className="absolute inset-x-0 bottom-0 h-1 bg-line"
+            role="progressbar"
+            aria-label="Steps done"
+            aria-valuemin={0}
+            aria-valuemax={totalSteps}
+            aria-valuenow={doneStep.size}
+          >
+            <div className="h-full bg-herb transition-[width]" style={{ width: `${(doneStep.size / totalSteps) * 100}%` }} />
+          </div>
+        )}
       </header>
       <h1 className="mt-6 text-4xl font-semibold">{title}</h1>
       {servings && <p className="mt-1 text-ink-soft">Serves {servings}</p>}
