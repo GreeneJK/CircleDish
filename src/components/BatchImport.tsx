@@ -39,6 +39,11 @@ export function BatchImport({
 
   const groups = useMemo(() => groupUploads(files, splitPhotos), [files, splitPhotos]);
   const photoCount = files.filter((f) => !isPdfPath(f.path)).length;
+  // Recipes still being read. A failed reading counts as finished: it opens as a blank form to type in or skip.
+  const stillReading = groups.filter((g) => {
+    const r = readings[keyOf(g)];
+    return !r || r.status === "reading";
+  }).length;
 
   // Read each recipe as soon as its files are uploaded. A changed group is a new key and is read again.
   useEffect(() => {
@@ -212,17 +217,26 @@ export function BatchImport({
               );
             })}
           </ol>
-          {groups.some((g) => !readings[keyOf(g)] || readings[keyOf(g)].status === "reading") && <SlowReadNote />}
+          {stillReading > 0 && <SlowReadNote />}
           <button
             type="button"
             className="btn-primary"
+            disabled={stillReading > 0}
+            aria-describedby={stillReading > 0 ? "still-reading" : undefined}
             onClick={() => {
               setPlan(groups);
               setStep(0);
             }}
           >
-            {groups.length === 1 ? "Check the recipe" : `Check ${groups.length} recipes, one at a time`}
+            {stillReading > 0
+              ? `Reading ${stillReading} of ${groups.length}…`
+              : groups.length === 1
+                ? "Check the recipe"
+                : `Check ${groups.length} recipes, one at a time`}
           </button>
+          {stillReading > 0 && (
+            <p id="still-reading" className="text-sm text-ink-soft">You can check them once they&apos;ve all been read.</p>
+          )}
           <p className="hint">Each recipe is saved when you move on to the next one.</p>
         </section>
       )}
