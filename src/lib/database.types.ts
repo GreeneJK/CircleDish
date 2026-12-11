@@ -220,6 +220,7 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       accept_invite: { Args: { p_token: string }; Returns: string };
+      claim_usage: { Args: { p_kind: string; p_units?: number }; Returns: string };
       get_invite: {
         Args: { p_token: string };
         Returns: {
