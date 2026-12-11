@@ -19,7 +19,8 @@ export function NewCircleForm({ picker }: { picker: React.ReactNode }) {
         </div>
       </div>
       <div className="panel">
-        <h2 className="mb-3 text-xl font-semibold">Bring recipes along</h2>
+        <h2 className="text-xl font-semibold">Bring recipes along <span className="text-base font-normal text-ink-soft">(optional)</span></h2>
+        <p className="mb-3 text-sm text-ink-soft">Tick any recipes you want in the new circle. Nothing is added unless you tick it, and you can bring more later.</p>
         {picker}
       </div>
       <FormMessage state={state} />

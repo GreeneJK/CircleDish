@@ -6,10 +6,12 @@ import { loadRecipe } from "@/lib/recipe-data";
 import { signPaths } from "@/lib/media";
 import { isPdfPath } from "@/lib/files";
 import { PdfTile } from "@/components/PhotoPicker";
-import { formatIngredient, formatMinutes } from "@/lib/recipe";
+import { formatMinutes } from "@/lib/recipe";
 import { removeRecipeFromCircle } from "../../circles/actions";
 import { deleteComment } from "../actions";
 import { CommentForm } from "./CommentForm";
+import { LocalDate } from "@/components/LocalDate";
+import { Lightbox } from "@/components/Lightbox";
 
 export const metadata: Metadata = { title: "Recipe" };
 
@@ -21,7 +23,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
   const { supabase, userId } = await requireMember(`/recipes/${id}`);
   const data = await loadRecipe(supabase, id, userId);
   if (!data) notFound();
-  const { recipe, ingredients, steps, circles, originals, foods, canEdit, adminCircles } = data;
+  const { recipe, ingredients, steps, circles, originCircle, originals, foods, canEdit, adminCircles } = data;
 
   const circleId = typeof sp.circle === "string" && circles.some((c) => c.id === sp.circle) ? sp.circle : circles[0]?.id;
   const circle = circles.find((c) => c.id === circleId);
@@ -55,6 +57,13 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
         {recipe.summary && <p className="text-lg text-ink-soft">{recipe.summary}</p>}
         <p className="text-sm text-ink-soft">
           Added by {recipe.author_name || "a former member"}
+          {originCircle && circleId && originCircle.id !== circleId && (
+            <>
+              {" · Originally shared in "}
+              <span className="font-semibold">{originCircle.name}</span>
+              {originCircle.detail && ` (${originCircle.detail})`}
+            </>
+          )}
           {recipe.status === "draft" && " · Draft"}
           {recipe.visibility === "private" && " · Private to its circles"}
           {madeItCount > 0 && ` · Made ${madeItCount} ${madeItCount === 1 ? "time" : "times"} in this circle`}
@@ -96,7 +105,6 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
                         {(it.qty || it.unit) && <strong>{[it.qty, it.unit].filter(Boolean).join(" ")} </strong>}
                         {it.item}
                         {it.note && <span className="text-ink-soft">, {it.note}</span>}
-                        <span className="sr-only">{formatIngredient(it)}</span>
                       </li>
                     ))}
                   </ul>
@@ -151,10 +159,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
                         <PdfTile url={p.url} name="Open the original PDF" className="h-24 w-full rounded-lg" />
                       </div>
                     ) : (
-                      <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={p.url} alt="Original recipe card" className="w-full rounded-lg" />
-                      </a>
+                      <Lightbox key={p.id} src={p.url} alt="Original recipe card" className="w-full rounded-lg" />
                     ),
                   )}
                 </div>
@@ -177,7 +182,11 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
             {circles.length > 1 && (
               <div className="flex flex-wrap gap-2">
                 {circles.map((c) => (
-                  <Link key={c.id} href={`/recipes/${id}?circle=${c.id}`} className={`chip ${c.id === circleId ? "chip-on" : ""}`}>{c.name}</Link>
+                  <Link key={c.id} href={`/recipes/${id}?circle=${c.id}`} className={`chip ${c.id === circleId ? "chip-on" : ""}`} title={c.detail || undefined}>
+                    {c.name}
+                    {c.detail && <span className="ml-1 text-xs opacity-80">({c.detail})</span>}
+                    {originCircle?.id === c.id && circles.length > 1 && <span className="ml-1 text-xs opacity-80">· original</span>}
+                  </Link>
                 ))}
               </div>
             )}
@@ -191,7 +200,7 @@ export default async function RecipePage({ params, searchParams }: PageProps<"/r
                     {c.author_name || "A former member"}
                     {KIND_LABEL[c.kind] && <span className="ml-2 rounded-full bg-herb px-2 py-0.5 text-xs text-white">{KIND_LABEL[c.kind]}</span>}
                   </p>
-                  <time className="text-sm text-ink-soft" dateTime={c.created_at}>{new Date(c.created_at).toLocaleDateString()}</time>
+                  <LocalDate iso={c.created_at} className="text-sm text-ink-soft" />
                 </div>
                 {c.body && <p className="mt-1 whitespace-pre-line">{c.body}</p>}
                 {c.photo_path && urls[c.photo_path] && (

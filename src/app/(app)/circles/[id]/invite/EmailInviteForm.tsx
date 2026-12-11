@@ -11,7 +11,7 @@ export function EmailInviteForm({ circleId }: { circleId: string }) {
       <input type="hidden" name="circle_id" value={circleId} />
       <label htmlFor="emails" className="label">Email addresses</label>
       <textarea id="emails" name="emails" rows={3} className="field" placeholder="mom@example.com, sue@example.com" />
-      <p className="hint">Separate addresses with commas or new lines. Each person gets their own one-time link.</p>
+      <p className="hint">Separate addresses with commas or new lines. Each person gets their own link, which only works when they sign in with that email.</p>
       <FormMessage state={state} />
       <SubmitButton pendingText="Sending…">Send invites</SubmitButton>
     </form>
