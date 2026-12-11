@@ -23,7 +23,7 @@ export function BatchImport({
   backCircle,
 }: {
   userId: string;
-  circles: { id: string; name: string }[];
+  circles: { id: string; name: string; detail?: string }[];
   selectedCircles: string[];
   backCircle?: string;
 }) {
@@ -105,7 +105,7 @@ export function BatchImport({
           <Stepper step={step} total={plan.length} />
           <div className="panel text-center" aria-live="polite">
             <p className="text-lg font-semibold">Reading recipe {step + 1}…</p>
-            <p className="text-ink-soft">This takes about 20 seconds. The others are being read at the same time.</p>
+            <SlowReadNote />
           </div>
         </div>
       );
@@ -124,6 +124,8 @@ export function BatchImport({
           initial={applied?.values ?? emptyValues}
           initialFlags={applied?.flags}
           initialUnsure={applied?.unsure}
+          initialChecks={applied?.checks}
+          initialGuesses={applied?.guesses}
           initiallyRead={Boolean(applied)}
           readNote={reading.status === "failed" ? reading.error : null}
           batch={{
@@ -210,6 +212,7 @@ export function BatchImport({
               );
             })}
           </ol>
+          {groups.some((g) => !readings[keyOf(g)] || readings[keyOf(g)].status === "reading") && <SlowReadNote />}
           <button
             type="button"
             className="btn-primary"
@@ -239,4 +242,16 @@ function Stepper({ step, total }: { step: number; total: number }) {
       </div>
     </div>
   );
+}
+
+/** Reassurance while a reading runs long. Messy handwriting can take the model 30 seconds or more. */
+export function SlowReadNote() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (seconds < 20) return <p className="text-ink-soft">This usually takes about 20 seconds. The others are being read at the same time.</p>;
+  if (seconds < 45) return <p className="text-ink-soft">Still reading. Messy handwriting and cross-outs can take a little longer.</p>;
+  return <p className="text-ink-soft">Almost there. Long or very messy pages can take up to a minute.</p>;
 }

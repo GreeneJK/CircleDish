@@ -3,6 +3,13 @@ import { z } from "zod";
 
 const level = z.enum(["sure", "unsure", "missing"]);
 
+/** Parts of the reading a check note can point at. */
+export const CHECK_FIELDS = ["title", "credit", "servings", "times", "ingredients", "steps", "notes", "story"] as const;
+/** Fields the reader may have inferred rather than copied. */
+export const GUESSABLE_FIELDS = ["title", "credit", "credit_note", "summary", "servings"] as const;
+type CheckField = (typeof CHECK_FIELDS)[number];
+type GuessableField = (typeof GUESSABLE_FIELDS)[number];
+
 export const cardSchema = z.object({
   is_recipe: z.boolean().describe("False if the photos or pages do not show a recipe."),
   title: z.string().describe("Recipe title as written, or a short sensible title if none is written."),
@@ -16,7 +23,13 @@ export const cardSchema = z.object({
   ingredient_sections: z.array(
     z.object({
       title: z.string().describe('Section heading such as "Frosting", or empty string.'),
-      items: z.array(z.string()).describe('One ingredient per entry, exactly as written but with abbreviations kept, e.g. "1 1/2 c. flour, sifted".'),
+      items: z
+        .array(z.string())
+        .describe(
+          'One ingredient per entry, exactly as written but with abbreviations kept, e.g. "1 1/2 c. flour, sifted". ' +
+            'If the cook crossed something out or wrote a replacement (e.g. "use 1/4 cup honey instead"), list only the ' +
+            'ingredient as it should be used now, as a normal line ("1/4 cup honey"), and explain the change in check_notes.',
+        ),
     }),
   ),
   step_sections: z.array(
@@ -25,10 +38,33 @@ export const cardSchema = z.object({
       steps: z.array(z.string()).describe("One instruction per entry, in order, in the page's own words."),
     }),
   ),
-  notes: z.string().describe("Any extra notes, tips or oven temperatures not covered above. Empty string if none."),
-  tags: z.array(z.string()).describe('2 to 5 short lowercase tags that describe the dish, e.g. "dessert", "christmas", "casserole".'),
+  notes: z
+    .string()
+    .describe(
+      "Only notes or tips that are actually written on the page and not covered above, copied in the writer's words. " +
+        "Never describe your own reading here (cross-outs, corrections, what was hard to read): that goes in check_notes. Empty string if none.",
+    ),
+  tags: z.array(z.string()).describe('2 to 5 short lowercase tags that describe the dish, e.g. "dessert", "christmas", "casserole". These are your suggestions.'),
+  check_notes: z
+    .array(
+      z.object({
+        field: z.enum(CHECK_FIELDS),
+        note: z.string().describe('One short sentence for the person checking, e.g. "Butter is crossed out; we used margarine."'),
+      }),
+    )
+    .describe(
+      "Everything the person should know about how you read the page: cross-outs you honoured, substitutions you applied, " +
+        "words you guessed. Shown beside the form while they check it, never saved with the recipe. Empty if none.",
+    ),
+  guessed: z
+    .array(z.enum(GUESSABLE_FIELDS))
+    .describe(
+      "Fields you filled by inference instead of copying text written on the page (for example a title you made up because none " +
+        "is written). A credit that is part of the written title, like \"Grandma Ruth's Lemon Bars\", is written, not guessed.",
+    ),
   confidence: z.object({
     title: level,
+    // A name inside the written title ("Grandma Ruth's ...") is clearly written: "sure".
     credit: level,
     servings: level,
     times: level.describe("Prep and cook times."),
@@ -88,9 +124,70 @@ export function draftToFields<T extends DraftFields>(d: CardDraft, prev: T): T {
     cook_minutes: d.cook_minutes ? String(d.cook_minutes) : prev.cook_minutes,
     ingredients_text: ingredients || prev.ingredients_text,
     steps_text: steps || prev.steps_text,
-    notes: d.notes.trim() || prev.notes,
+    notes: splitCommentary(d.notes).notes || prev.notes,
     tags: keep(prev.tags, d.tags.map((t) => t.trim().toLowerCase()).filter(Boolean).join(", ")),
   };
+}
+
+const COMMENTARY =
+  /\b(crossed[- ]out|crossed through|struck through|written (?:above|below|over|beside|next to)|replaced (?:with|by)|(?:is|was|are|were) (?:illegible|unclear|hard to read|difficult to read)|could(?:n't| not) (?:read|make out)|appears to (?:say|read|be)|(?:i|we) (?:read|interpreted|transcribed|assumed))\b/i;
+
+/**
+ * Keep notes to what the cook wrote. Sentences where the reader describes its own reading
+ * ("'butter' is crossed out and replaced with...") are pulled out so they can be shown while checking
+ * and never saved as the recipe's notes.
+ */
+export function splitCommentary(notes: string): { notes: string; commentary: string[] } {
+  const commentary: string[] = [];
+  const kept: string[] = [];
+  for (const line of notes.split(/\n+/)) {
+    const sentences = line.match(/[^.!?]+[.!?]*["')\]]*\s*/g) ?? [];
+    const keep = sentences.filter((sentence) => {
+      if (COMMENTARY.test(sentence)) {
+        commentary.push(sentence.trim());
+        return false;
+      }
+      return true;
+    });
+    const joined = keep.join("").trim();
+    if (joined) kept.push(joined);
+  }
+  return { notes: kept.join("\n").trim(), commentary };
+}
+
+const CHECK_TO_FORM: Record<CheckField, keyof DraftFields> = {
+  title: "title",
+  credit: "credit_name",
+  servings: "servings",
+  times: "prep_minutes",
+  ingredients: "ingredients_text",
+  steps: "steps_text",
+  notes: "notes",
+  story: "origin_story",
+};
+const GUESS_TO_FORM: Record<GuessableField, keyof DraftFields> = {
+  title: "title",
+  credit: "credit_name",
+  credit_note: "credit_note",
+  summary: "summary",
+  servings: "servings",
+};
+
+export type CheckNote = { field: keyof DraftFields | null; note: string };
+
+/** What to tell the person while they check a reading: the reader's notes plus anything pulled out of Notes. */
+export function draftCheckNotes(d: CardDraft): CheckNote[] {
+  return [
+    ...(d.check_notes ?? []).filter((n) => n.note.trim()).map((n) => ({ field: CHECK_TO_FORM[n.field] ?? null, note: n.note.trim() })),
+    ...splitCommentary(d.notes).commentary.map((note) => ({ field: null, note })),
+  ];
+}
+
+/** Fields the reader filled by guessing, shown with a "we guessed this" label. Tags are always suggestions. */
+export function draftGuesses(d: CardDraft, filled: DraftFields): (keyof DraftFields)[] {
+  const out = new Set<keyof DraftFields>((d.guessed ?? []).map((g) => GUESS_TO_FORM[g]).filter(Boolean));
+  if (d.tags.length && filled.tags.trim()) out.add("tags");
+  return [...out].filter((k) => filled[k].trim());
 }
 
 /**
@@ -111,6 +208,20 @@ export function draftFlags(d: CardDraft, filled: DraftFields): FieldFlags {
   mark("cook_minutes", c.times);
   mark("ingredients_text", c.ingredients, true);
   mark("steps_text", c.steps, true);
+  // A field the reader changed or wanted checked (a cross-out, a substitution) always gets a look.
+  for (const n of d.check_notes ?? []) {
+    const f = CHECK_TO_FORM[n.field];
+    if (f && !flags[f] && filled[f].trim()) flags[f] = "unsure";
+    if (n.field === "times" && filled.cook_minutes.trim() && !flags.cook_minutes) flags.cook_minutes = "unsure";
+  }
+  // Words listed as hard to read make the field that holds them uncertain too.
+  for (const f of ["ingredients_text", "steps_text"] as const) {
+    if (!flags[f] && unsureRanges(filled[f], d.unsure).length) flags[f] = "unsure";
+  }
+  // A credit taken straight from the written title isn't a misread.
+  if (flags.credit_name === "unsure" && filled.credit_name.trim() && d.title.toLowerCase().includes(filled.credit_name.trim().toLowerCase())) {
+    delete flags.credit_name;
+  }
   for (const f of REQUIRED_FIELDS) if (!filled[f].trim()) flags[f] = "missing";
   return flags;
 }
@@ -187,5 +298,10 @@ export function normalizeDraft(raw: unknown): CardDraft {
       steps: lvl(c.steps),
     },
     unsure: strs(d.unsure),
+    check_notes: (Array.isArray(d.check_notes) ? d.check_notes : [])
+      .map((n) => (n && typeof n === "object" ? (n as Record<string, unknown>) : {}))
+      .filter((n) => (CHECK_FIELDS as readonly string[]).includes(str(n.field)) && str(n.note).trim())
+      .map((n) => ({ field: str(n.field) as CheckField, note: str(n.note) })),
+    guessed: strs(d.guessed).filter((g): g is GuessableField => (GUESSABLE_FIELDS as readonly string[]).includes(g)),
   };
 }

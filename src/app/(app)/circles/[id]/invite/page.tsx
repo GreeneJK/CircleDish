@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
+import { myCircles } from "@/lib/queries";
 import { siteUrl } from "@/lib/env";
 import { CopyShare } from "@/components/CopyShare";
 import { createInviteLink, revokeInvite } from "../../actions";
 import { EmailInviteForm } from "./EmailInviteForm";
+import { LocalDate } from "@/components/LocalDate";
 
 export const metadata: Metadata = { title: "Invite" };
 
@@ -19,6 +21,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/c
   const isAdmin = me?.role === "owner" || me?.role === "admin";
   const canInvite = isAdmin || circle.members_can_invite;
 
+  const detail = (await myCircles(supabase, userId)).find((c) => c.id === id)?.detail;
   const now = new Date().toISOString();
   const { data: invites } = await supabase
     .from("circle_invites")
@@ -36,8 +39,9 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/c
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <Link href={`/circles/${id}`} className="text-sm text-ink-soft">← {circle.name}</Link>
-        <h1 className="mt-1 text-3xl font-semibold">{sp.new ? "Your circle is ready. Invite the family." : "Invite people"}</h1>
+        <Link href={`/circles/${id}`} className="text-sm text-ink-soft">← {circle.name}{detail ? ` (${detail})` : ""}</Link>
+        <h1 className="mt-1 text-3xl font-semibold">{sp.new ? "Your circle is ready." : "Invite people"}</h1>
+        {sp.new && <p className="mt-1 text-ink-soft">Invite the family now, or add your first recipe and invite them later.</p>}
       </div>
 
       {!canInvite ? (
@@ -46,7 +50,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/c
         <>
           <section className="panel space-y-4">
             <h2 className="text-xl font-semibold">Share a link</h2>
-            <p className="text-ink-soft">Anyone with this link can join after signing in with their email. Text it to the family group chat.</p>
+            <p className="text-ink-soft"><strong className="text-ink">Anyone with this link can join</strong> after signing in. Text it to the family group chat. To invite one person only, use email below: those links only work for the address they were sent to.</p>
             {shareLink ? (
               <>
                 <CopyShare url={`${base}/join/${shareLink.token}`} circleName={circle.name} />
@@ -54,7 +58,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/c
                   <input type="hidden" name="circle_id" value={id} />
                   <input type="hidden" name="invite_id" value={shareLink.id} />
                   <button className="text-sm text-ink-soft underline">Turn this link off</button>
-                  <span className="ml-2 text-sm text-ink-soft">Expires {new Date(shareLink.expires_at).toLocaleDateString()}.</span>
+                  <span className="ml-2 text-sm text-ink-soft">Expires <LocalDate iso={shareLink.expires_at} />.</span>
                 </form>
               </>
             ) : (
@@ -84,7 +88,10 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/c
           </section>
         </>
       )}
-      <Link href={`/circles/${id}`} className="btn-secondary">Go to the circle</Link>
+      <div className="flex flex-wrap gap-2">
+        {sp.new && <Link href={`/recipes/new?circle=${id}`} className="btn-primary">Add your first recipe</Link>}
+        <Link href={`/circles/${id}`} className="btn-secondary">{sp.new ? "Go to the circle" : "Back to the circle"}</Link>
+      </div>
     </div>
   );
 }

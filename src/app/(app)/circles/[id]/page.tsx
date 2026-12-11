@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { coverPhotos } from "@/lib/photos";
+import { bringableRecipes } from "@/lib/queries";
 import { RecipeCard } from "@/components/RecipeCard";
 import { FromFilter } from "@/components/FromFilter";
 
@@ -22,11 +23,14 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
   const { data: circle } = await supabase.from("circles").select("*").eq("id", id).maybeSingle();
   if (!circle) notFound();
 
-  const [{ data: recipes }, { data: members }, { data: all }] = await Promise.all([
+  const [{ data: recipes }, { data: members }, { data: all }, bringable] = await Promise.all([
     supabase.rpc("search_circle_recipes", { p_circle: id, p_query: q || undefined, p_tag: tag, p_credit: credit }),
     supabase.from("circle_members").select("role, user_id, profiles(display_name)").eq("circle_id", id).order("joined_at"),
     supabase.from("recipe_circles").select("recipes(tags, credit_name)").eq("circle_id", id),
+    bringableRecipes(supabase, userId, id),
   ]);
+  const nothingToBring = bringable.length === 0;
+  const noBringReason = "Nothing to bring yet. Your own recipes from other circles, and Shareable ones others added there, show up here.";
 
   const list = recipes ?? [];
   const covers = await coverPhotos(supabase, list.map((r) => r.id));
@@ -114,7 +118,14 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
               <p className="text-ink-soft">Add the first recipe, or take a pic of a recipe card.</p>
               <div className="mx-auto flex max-w-sm flex-col gap-2">
                 <Link href={`/recipes/new?circle=${id}&mode=snap`} className="btn-primary w-full">Take a pic of a recipe card</Link>
-                <Link href={`/circles/${id}/bring`} className="btn-secondary w-full">Bring recipes you already have</Link>
+                {nothingToBring ? (
+                  <>
+                    <button type="button" className="btn-secondary w-full" disabled aria-describedby="no-bring">Bring recipes you already have</button>
+                    <p id="no-bring" className="text-sm text-ink-soft">{noBringReason}</p>
+                  </>
+                ) : (
+                  <Link href={`/circles/${id}/bring`} className="btn-secondary w-full">Bring recipes you already have</Link>
+                )}
               </div>
             </div>
           )}
@@ -126,11 +137,20 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
             {(members ?? []).map((m) => (
               <li key={m.user_id} className="flex items-center justify-between gap-2">
                 <span>{m.profiles?.display_name || "New member"}</span>
-                {m.role !== "member" && <span className="text-sm text-ink-soft">{m.role}</span>}
+                <span className="text-sm text-ink-soft">{m.role}</span>
               </li>
             ))}
           </ul>
-          <Link href={`/circles/${id}/bring`} className="block text-sm text-tomato underline">Bring recipes from your other circles</Link>
+          {nothingToBring ? (
+            <p className="text-sm text-ink-soft">
+              <span className="block font-semibold">Bring recipes from your other circles</span>
+              {noBringReason}
+            </p>
+          ) : (
+            <Link href={`/circles/${id}/bring`} className="block text-sm text-tomato underline">
+              Bring recipes from your other circles ({bringable.length})
+            </Link>
+          )}
         </aside>
       </div>
     </div>

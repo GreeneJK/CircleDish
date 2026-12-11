@@ -214,13 +214,20 @@ export type Database = {
       get_invite: {
         Args: { p_token: string };
         Returns: {
-          circle_description: string;
-          circle_id: string;
-          circle_name: string;
+          circle_description: string | null;
+          circle_id: string | null;
+          circle_name: string | null;
           invited_by: string;
-          member_count: number;
+          member_count: number | null;
           valid: boolean;
+          for_you: boolean;
+          open_link: boolean;
+          invited_email_hint: string | null;
         }[];
+      };
+      recipe_origin: {
+        Args: { p_recipe: string };
+        Returns: { circle_id: string; circle_name: string; owner_name: string; shared_at: string }[];
       };
       search_circle_recipes: {
         Args: { p_circle: string; p_credit?: string; p_query?: string; p_tag?: string };

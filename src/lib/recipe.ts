@@ -69,11 +69,35 @@ function headerTitle(line: string) {
   return line.replace(/^#+\s*/, "").replace(/:\s*$/, "").trim();
 }
 
+/**
+ * The lines of an ingredients or steps box: one item per line, and items typed on one line with
+ * semicolons ("1 crust; 1 filling") are separate items. Semicolons inside brackets stay put.
+ */
+export function splitItems(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    let depth = 0;
+    let cur = "";
+    for (const ch of raw) {
+      if (ch === "(" || ch === "[") depth++;
+      else if ((ch === ")" || ch === "]") && depth > 0) depth--;
+      if (ch === ";" && depth === 0) {
+        out.push(cur);
+        cur = "";
+      } else cur += ch;
+    }
+    out.push(cur);
+    // Keep blank lines as blank entries so paragraphs still separate sections.
+    if (!raw.trim()) out.push("");
+  }
+  return out;
+}
+
 /** One ingredient per line; a line like "For the frosting:" or "## Frosting" starts a section. */
 export function parseIngredients(text: string): IngredientSection[] {
   const sections: IngredientSection[] = [];
   let current: IngredientSection = { title: null, items: [] };
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of splitItems(text)) {
     const line = raw.trim();
     if (!line) continue;
     if (isSectionHeader(line)) {
@@ -91,7 +115,7 @@ export function parseIngredients(text: string): IngredientSection[] {
 export function parseSteps(text: string): StepSection[] {
   const sections: StepSection[] = [];
   let current: StepSection = { title: null, steps: [] };
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of splitItems(text)) {
     const line = raw.trim();
     if (!line) continue;
     if (/^#+\s*\S/.test(line) || (/:\s*$/.test(line) && line.length < 50)) {
