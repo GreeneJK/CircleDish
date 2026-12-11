@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireMember } from "@/lib/auth";
 import { sendInviteEmail } from "@/lib/email";
+import { claimUsage } from "@/lib/usage";
 import type { FormState } from "@/components/FormMessage";
 
 const uuid = z.uuid();
@@ -94,12 +95,23 @@ export async function emailInvites(_: FormState, formData: FormData): Promise<Fo
     tokens.push({ email, token: data.token });
   }
 
-  const results = await Promise.all(
-    tokens.map((t) => sendInviteEmail({ to: t.email, token: t.token, circleName: circle.name, inviterName: profile.display_name })),
-  );
+  // Daily caps protect the shared email quota (it also carries everyone's sign-in links).
+  // Over the cap, the personal links are still created so they can be copied and sent by hand.
+  const usage = await claimUsage(supabase, "invite_email", tokens.length);
+  const results =
+    usage === "ok"
+      ? await Promise.all(
+          tokens.map((t) => sendInviteEmail({ to: t.email, token: t.token, circleName: circle.name, inviterName: profile.display_name })),
+        )
+      : [];
   revalidatePath(`/circles/${circleId}/invite`);
   const sent = results.filter((r) => r === "sent").length;
   if (sent === tokens.length) return { ok: `Invites sent to ${sent} ${sent === 1 ? "person" : "people"}.` };
+  if (usage !== "ok") {
+    return {
+      ok: `Created ${tokens.length} personal invite ${tokens.length === 1 ? "link" : "links"} below. We've sent a lot of invite emails today, so copy each link and send it yourself.`,
+    };
+  }
   return {
     ok: `Created ${tokens.length} personal invite ${tokens.length === 1 ? "link" : "links"} below. Email isn't set up yet, so copy each link and send it yourself.`,
   };

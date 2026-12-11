@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isOwnPath, MEDIA_BUCKET } from "@/lib/media";
 import { transcribeCard } from "@/lib/scan-card";
 import { MAX_FILES_PER_PICK, mediaTypeFor } from "@/lib/files";
+import { pdfProblem } from "@/lib/pdf-pages";
+import { claimUsage, SCAN_LIMIT_MESSAGE } from "@/lib/usage";
 
 export const maxDuration = 60;
 
@@ -24,8 +26,18 @@ export async function POST(request: Request) {
   for (const path of parsed.data.paths) {
     const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path);
     if (error || !data) return NextResponse.json({ error: "Couldn't read that file." }, { status: 400 });
-    images.push({ data: new Uint8Array(await data.arrayBuffer()), mediaType: mediaTypeFor(path, data.type) });
+    const bytes = new Uint8Array(await data.arrayBuffer());
+    const mediaType = mediaTypeFor(path, data.type);
+    if (mediaType === "application/pdf") {
+      const problem = pdfProblem(bytes);
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    }
+    images.push({ data: bytes, mediaType });
   }
+
+  // Daily caps keep the AI bill bounded. Checked last so a rejected file doesn't use up a read.
+  const usage = await claimUsage(supabase, "scan");
+  if (usage !== "ok") return NextResponse.json({ error: SCAN_LIMIT_MESSAGE[usage] }, { status: 429 });
 
   try {
     const draft = await transcribeCard(images);
