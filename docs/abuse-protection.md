@@ -27,7 +27,9 @@ where created_at > now() - interval '24 hours' group by kind;
 
 ## Test accounts (muse)
 
-Accounts listed in `usage_exempt_users` skip the caps and aren't counted:
+Accounts whose confirmed email matches a pattern in `usage_exempt_email_patterns`
+(muse's `jimmyblazeagent+...@gmail.com` sign-ups by default), or whose id is in
+`usage_exempt_users`, skip the caps and aren't counted:
 
 ```sql
 update private.app_settings set value = value || '["<muse user uuid>"]'::jsonb where key = 'usage_exempt_users';

@@ -6,6 +6,9 @@
 --   update private.app_settings set value = jsonb_set(value, '{scan,per_user_day}', '50')
 --     where key = 'usage_limits';
 --   update private.app_settings set value = '["<muse user uuid>"]' where key = 'usage_exempt_users';
+--
+-- Test accounts are exempt by user id, or by an email LIKE pattern (muse signs up fresh
+-- plus-addresses each run). Only someone who receives mail at that inbox can sign in as them.
 -- ---------------------------------------------------------------------------
 
 create table private.usage_events (
@@ -25,7 +28,8 @@ alter table private.usage_events enable row level security;
 -- which also carries everyone's sign-in emails.
 insert into private.app_settings (key, value) values
   ('usage_limits', '{"scan": {"per_user_day": 30, "site_day": 300}, "invite_email": {"per_user_day": 25, "site_day": 70}}'),
-  ('usage_exempt_users', '[]')
+  ('usage_exempt_users', '[]'),
+  ('usage_exempt_email_patterns', '["jimmyblazeagent+%@gmail.com"]')
 on conflict (key) do nothing;
 
 -- Records usage for the signed-in user if it fits under both caps (rolling 24 hours).
@@ -49,6 +53,14 @@ begin
   if exists (
     select 1 from private.app_settings
     where key = 'usage_exempt_users' and value ? uid::text
+  ) or exists (
+    select 1
+    from auth.users u
+    cross join private.app_settings s
+    cross join lateral jsonb_array_elements_text(s.value) as pat(pattern)
+    where u.id = uid and s.key = 'usage_exempt_email_patterns'
+      and u.email_confirmed_at is not null
+      and lower(u.email) like lower(pat.pattern)
   ) then
     return 'ok';
   end if;
