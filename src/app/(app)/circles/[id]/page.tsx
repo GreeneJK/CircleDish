@@ -6,6 +6,7 @@ import { coverPhotos } from "@/lib/photos";
 import { bringableRecipes } from "@/lib/queries";
 import { RecipeCard } from "@/components/RecipeCard";
 import { FromFilter } from "@/components/FromFilter";
+import { countLabels } from "@/lib/labels";
 
 /** Past this many "from" names, the chips become one dropdown. */
 const MAX_FROM_CHIPS = 4;
@@ -16,12 +17,18 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
   const { id } = await params;
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
-  const tag = typeof sp.tag === "string" ? sp.tag : undefined;
+  const askedTag = typeof sp.tag === "string" ? sp.tag : undefined;
   const credit = typeof sp.from === "string" ? sp.from : undefined;
   const { supabase, userId } = await requireMember(`/circles/${id}`);
 
-  const { data: circle } = await supabase.from("circles").select("*").eq("id", id).maybeSingle();
+  const [{ data: circle }, { data: hiddenRows }] = await Promise.all([
+    supabase.from("circles").select("*").eq("id", id).maybeSingle(),
+    supabase.from("circle_hidden_tags").select("tag").eq("circle_id", id),
+  ]);
   if (!circle) notFound();
+  const hidden = new Set((hiddenRows ?? []).map((h) => h.tag));
+  // A label the owner removed no longer filters (old links just show everything).
+  const tag = askedTag && !hidden.has(askedTag) ? askedTag : undefined;
 
   const [{ data: recipes }, { data: members }, { data: all }, bringable] = await Promise.all([
     supabase.rpc("search_circle_recipes", { p_circle: id, p_query: q || undefined, p_tag: tag, p_credit: credit }),
@@ -37,10 +44,9 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
   const myRole = members?.find((m) => m.user_id === userId)?.role;
   const canInvite = myRole === "owner" || myRole === "admin" || circle.members_can_invite;
 
-  const tags = new Map<string, number>();
+  const labels = countLabels((all ?? []).map((row) => row.recipes?.tags), hidden);
   const credits = new Map<string, number>();
   for (const row of all ?? []) {
-    for (const t of row.recipes?.tags ?? []) tags.set(t, (tags.get(t) ?? 0) + 1);
     if (row.recipes?.credit_name) credits.set(row.recipes.credit_name, (credits.get(row.recipes.credit_name) ?? 0) + 1);
   }
   const creditNames = [...credits.keys()].sort();
@@ -74,7 +80,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
         <button className="btn-secondary">Search</button>
       </form>
 
-      {(credits.size > 0 || tags.size > 0) && (
+      {(credits.size > 0 || labels.length > 0) && (
         <div className="flex flex-wrap gap-2">
           {creditNames.length > MAX_FROM_CHIPS ? (
             <FromFilter
@@ -89,7 +95,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
               </Link>
             ))
           )}
-          {[...tags.keys()].sort().map((t) => (
+          {labels.map(({ tag: t }) => (
             <Link key={`t-${t}`} href={qs({ tag: tag === t ? undefined : t })} className={`chip ${tag === t ? "chip-on" : ""}`}>
               #{t}
             </Link>
