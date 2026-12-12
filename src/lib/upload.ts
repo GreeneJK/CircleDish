@@ -69,6 +69,15 @@ export async function uploadMedia(file: File, userId: string, { allowPdf = false
   return { path, url: URL.createObjectURL(blob), kind };
 }
 
+/** Upload a JPEG made in the browser (such as a dish photo cut from a recipe page). */
+export async function uploadJpeg(blob: Blob, userId: string): Promise<{ path: string; url: string }> {
+  const path = `${userId}/${crypto.randomUUID()}.jpg`;
+  const supabase = createClient();
+  const { error } = await supabase.storage.from("recipe-media").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error(error.message);
+  return { path, url: URL.createObjectURL(blob) };
+}
+
 /** Upload a photo; returns the storage path. */
 export async function uploadPhoto(file: File, userId: string): Promise<string> {
   return (await uploadMedia(file, userId)).path;

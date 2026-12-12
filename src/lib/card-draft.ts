@@ -72,6 +72,21 @@ export const cardSchema = z.object({
     steps: level,
   }),
   unsure: z.array(z.string()).describe("Exact words or quantities that were hard to read, so the person can double-check them."),
+  food_photo: z
+    .object({
+      found: z.boolean().describe("True only if a file shows a real photograph of the finished dish."),
+      file: z.number().int().describe("Which file holds it, counting from 1 in the order given. 0 if none."),
+      page: z.number().int().describe("Page of that file, counting from 1 (always 1 for a photo). 0 if none."),
+      left: z.number().describe("Left edge of the photograph, as a percent (0-100) of the page or photo width."),
+      top: z.number().describe("Top edge, as a percent (0-100) of the page or photo height."),
+      width: z.number().describe("Width, as a percent (0-100) of the page or photo width."),
+      height: z.number().describe("Height, as a percent (0-100) of the page or photo height."),
+    })
+    .describe(
+      "Where the largest photograph of the finished dish is, so it can be cut out and used as the recipe's picture. " +
+        "Only a photograph of food: not drawings, clip art, logos, ads, photos of people, or the handwritten card itself. " +
+        "Draw the box tightly around the photograph's own edges, leaving out captions and surrounding text. found=false and zeros if there is none.",
+    ),
 });
 
 export type CardDraft = z.infer<typeof cardSchema>;
@@ -303,5 +318,39 @@ export function normalizeDraft(raw: unknown): CardDraft {
       .filter((n) => (CHECK_FIELDS as readonly string[]).includes(str(n.field)) && str(n.note).trim())
       .map((n) => ({ field: str(n.field) as CheckField, note: str(n.note) })),
     guessed: strs(d.guessed).filter((g): g is GuessableField => (GUESSABLE_FIELDS as readonly string[]).includes(g)),
+    food_photo: keepFoodPhoto(d.food_photo),
   };
+}
+
+export type FoodPhotoSpot = { file: number; page: number; left: number; top: number; width: number; height: number };
+
+function keepFoodPhoto(v: unknown): CardDraft["food_photo"] {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+  return { found: o.found === true, file: n(o.file), page: n(o.page), left: n(o.left), top: n(o.top), width: n(o.width), height: n(o.height) };
+}
+
+/**
+ * Where the dish photo is, as fractions (0-1) of its page, with a 0-based file index. Null when the reader found none
+ * or the box makes no sense. Boxes smaller than 4% of the page are ignored: too small to be worth enlarging.
+ */
+export function foodPhotoSpot(raw: unknown, fileCount = Infinity): FoodPhotoSpot | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+  if (o.found !== true) return null;
+  const file = Math.round(n(o.file));
+  const page = Math.max(1, Math.round(n(o.page)) || 1);
+  if (!(file >= 1 && file <= fileCount)) return null;
+  const pct = [n(o.left), n(o.top), n(o.width), n(o.height)];
+  if (pct.some((v) => Number.isNaN(v))) return null;
+  // Models sometimes answer in fractions despite the percent instruction.
+  const scale = pct.every((v) => v <= 1) ? 1 : 100;
+  const clamp = (v: number) => Math.min(1, Math.max(0, v / scale));
+  const left = clamp(pct[0]);
+  const top = clamp(pct[1]);
+  const width = Math.min(clamp(pct[2]), 1 - left);
+  const height = Math.min(clamp(pct[3]), 1 - top);
+  if (width * height < 0.04 || width < 0.1 || height < 0.1) return null;
+  return { file: file - 1, page, left, top, width, height };
 }

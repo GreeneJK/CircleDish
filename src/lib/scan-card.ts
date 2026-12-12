@@ -17,7 +17,9 @@ A name that is part of the written title (for example "Grandma Ruth's Lemon Bars
 Keep the recipe fields to what the page says. Anything about HOW you read it (a crossed-out word you skipped, a replacement
 you used, a word you guessed) goes only in "check_notes", never in notes, story or any other field. When a replacement is written
 as an instruction ("use 1/4 cup honey instead"), put the replacement in the ingredients as a normal line ("1/4 cup honey").
-Section headings go in the section "title" fields, never as "##" or "Crust:" lines inside the items or steps.`;
+Section headings go in the section "title" fields, never as "##" or "Crust:" lines inside the items or steps.
+Last, look for a photograph of the finished dish (common on printed recipes, cookbook pages and clippings, rare on handwritten
+cards). If there is one, report where it is in "food_photo" so it can be cut out. The files are labelled "File 1", "File 2" and so on.`;
 
 export async function transcribeCard(images: { data: Uint8Array; mediaType: string }[]) {
   const { output } = await generateText({
@@ -28,7 +30,10 @@ export async function transcribeCard(images: { data: Uint8Array; mediaType: stri
         role: "user",
         content: [
           { type: "text", text: PROMPT },
-          ...images.map((img) => ({ type: "file" as const, mediaType: img.mediaType, data: img.data })),
+          ...images.flatMap((img, i) => [
+            { type: "text" as const, text: `File ${i + 1} (${img.mediaType === "application/pdf" ? "PDF" : "photo"}):` },
+            { type: "file" as const, mediaType: img.mediaType, data: img.data },
+          ]),
         ],
       },
     ],

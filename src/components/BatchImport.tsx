@@ -4,10 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PhotoPicker, type PickedPhoto } from "@/components/PhotoPicker";
 import { applyDraft, emptyValues, RecipeEditor } from "@/components/RecipeEditor";
-import { groupUploads, normalizeDraft, type CardDraft } from "@/lib/card-draft";
+import { foodPhotoSpot, groupUploads, normalizeDraft, type CardDraft } from "@/lib/card-draft";
+import { extractFoodPhoto } from "@/lib/food-photo";
 import { isPdfPath } from "@/lib/files";
 
-type Reading = { status: "reading" } | { status: "done"; draft: CardDraft } | { status: "failed"; error: string };
+type Reading = { status: "reading" } | { status: "done"; draft: CardDraft; food: PickedPhoto | null } | { status: "failed"; error: string };
 
 const keyOf = (group: PickedPhoto[]) => group.map((p) => p.path).join("|");
 
@@ -62,13 +63,16 @@ export function BatchImport({
           if (!res.ok) throw new Error(json.error || "We couldn't read that. You can type it in instead.");
           const draft = normalizeDraft(json.draft);
           if (!draft.is_recipe) throw new Error("That doesn't look like a recipe. You can type it in, or skip it.");
-          setReadings((r) => ({ ...r, [key]: { status: "done", draft } }));
+          // If the page has a photo of the dish, cut it out so it can be the recipe's picture.
+          const spot = foodPhotoSpot(draft.food_photo, group.length);
+          const food = spot ? await extractFoodPhoto(group, spot, userId) : null;
+          setReadings((r) => ({ ...r, [key]: { status: "done", draft, food } }));
         })
         .catch((e: unknown) =>
           setReadings((r) => ({ ...r, [key]: { status: "failed", error: e instanceof Error ? e.message : "We couldn't read that." } })),
         );
     }
-  }, [groups]);
+  }, [groups, userId]);
 
   // Warn before closing the tab while recipes are still waiting to be saved.
   const unsaved = step !== null && step < plan.length;
@@ -126,6 +130,7 @@ export function BatchImport({
           selectedCircles={selectedCircles}
           backCircle={backCircle}
           originals={group}
+          foods={reading.status === "done" && reading.food ? [reading.food] : []}
           initial={applied?.values ?? emptyValues}
           initialFlags={applied?.flags}
           initialUnsure={applied?.unsure}
