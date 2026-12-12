@@ -72,40 +72,43 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
         </div>
       </div>
 
-      <form className="flex gap-2" role="search">
-        <label htmlFor="q" className="sr-only">Search recipes</label>
-        <input id="q" name="q" defaultValue={q} className="field" placeholder="Search by name, ingredient or who it's from" />
-        {tag && <input type="hidden" name="tag" value={tag} />}
-        {credit && <input type="hidden" name="from" value={credit} />}
-        <button className="btn-secondary">Search</button>
-      </form>
-
-      {(credits.size > 0 || labels.length > 0) && (
-        <div className="flex flex-wrap gap-2">
-          {creditNames.length > MAX_FROM_CHIPS ? (
-            <FromFilter
-              names={creditNames}
-              current={credit}
-              hrefFor={Object.fromEntries([["", qs({ from: undefined })], ...creditNames.map((c) => [c, qs({ from: c })])])}
-            />
-          ) : (
-            creditNames.map((c) => (
-              <Link key={`c-${c}`} href={qs({ from: credit === c ? undefined : c })} className={`chip ${credit === c ? "chip-on" : ""}`}>
-                from {c}
-              </Link>
-            ))
+      <div className="grid gap-6 lg:grid-cols-[1fr_16rem] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+        {/* Search and label filters: above the recipes on smaller screens, top of the right rail on large ones. */}
+        <div className="space-y-4 lg:col-start-2 lg:row-start-1">
+          <h2 className="hidden text-lg font-semibold lg:block">Find a recipe</h2>
+          <form className="flex gap-2 lg:flex-col" role="search">
+            <label htmlFor="q" className="sr-only">Search recipes</label>
+            <input id="q" name="q" defaultValue={q} className="field" placeholder="Search by name, ingredient or who it's from" />
+            {tag && <input type="hidden" name="tag" value={tag} />}
+            {credit && <input type="hidden" name="from" value={credit} />}
+            <button className="btn-secondary lg:self-start">Search</button>
+          </form>
+          {(credits.size > 0 || labels.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {creditNames.length > MAX_FROM_CHIPS ? (
+                <FromFilter
+                  names={creditNames}
+                  current={credit}
+                  hrefFor={Object.fromEntries([["", qs({ from: undefined })], ...creditNames.map((c) => [c, qs({ from: c })])])}
+                />
+              ) : (
+                creditNames.map((c) => (
+                  <Link key={`c-${c}`} href={qs({ from: credit === c ? undefined : c })} className={`chip ${credit === c ? "chip-on" : ""}`}>
+                    from {c}
+                  </Link>
+                ))
+              )}
+              {labels.map(({ tag: t }) => (
+                <Link key={`t-${t}`} href={qs({ tag: tag === t ? undefined : t })} className={`chip ${tag === t ? "chip-on" : ""}`}>
+                  #{t}
+                </Link>
+              ))}
+              {filtering && <Link href={`/circles/${id}`} className="chip">Clear</Link>}
+            </div>
           )}
-          {labels.map(({ tag: t }) => (
-            <Link key={`t-${t}`} href={qs({ tag: tag === t ? undefined : t })} className={`chip ${tag === t ? "chip-on" : ""}`}>
-              #{t}
-            </Link>
-          ))}
-          {filtering && <Link href={`/circles/${id}`} className="chip">Clear</Link>}
         </div>
-      )}
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_16rem]">
-        <section aria-label="Recipes">
+        <section aria-label="Recipes" className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
           {list.length ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {list.map((r) => (
@@ -137,7 +140,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<"/c
           )}
         </section>
 
-        <aside className="space-y-3">
+        <aside className="space-y-3 lg:col-start-2 lg:row-start-2 lg:self-start lg:border-t lg:border-line lg:pt-6">
           <h2 className="text-lg font-semibold">Around the table</h2>
           <ul className="space-y-1">
             {(members ?? []).map((m) => (
