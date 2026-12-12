@@ -253,3 +253,47 @@ export function layoutMap(grouping: Grouping, circles: MapCircle[], width = 340)
   }
   return { width, height: Math.ceil(y - gap), rings, pills, aloneCaption };
 }
+
+// ---------- Fitting a name into a ring ----------
+
+/** Rough width of a bold serif glyph, as a share of the font size. Errs wide so text never spills. */
+const GLYPH = 0.62;
+
+/** Break text into lines no wider than maxW at this size. A word that alone is too wide fails. */
+export function wrapWords(text: string, size: number, maxW: number, breakLong = false): string[] | null {
+  const perLine = Math.max(1, Math.floor(maxW / (size * GLYPH)));
+  const words = text
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    // Last resort for one very long word: split it across lines rather than lose any of it.
+    .flatMap((w) => (breakLong && [...w].length > perLine ? [...w].join("").match(new RegExp(`.{1,${perLine}}`, "gu")) ?? [w] : [w]));
+  const lines: string[] = [];
+  let line = "";
+  for (const w of words) {
+    if ([...w].length * size * GLYPH > maxW) return null;
+    const next = line ? `${line} ${w}` : w;
+    if ([...next].length * size * GLYPH <= maxW) line = next;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+export type FittedLabel = { lines: string[]; size: number };
+
+/**
+ * The whole name, wrapped and shrunk until it fits a box maxW wide and maxLines tall.
+ * Tries the largest size first; returns null when even the smallest won't fit, so the caller can
+ * put the name outside the ring instead. Never cuts the name short.
+ */
+export function fitLabel(name: string, maxW: number, maxLines: number, sizes = [17, 15, 13, 12], breakLong = false): FittedLabel | null {
+  for (const size of sizes) {
+    const lines = wrapWords(name, size, maxW, breakLong);
+    if (lines && lines.length && lines.length <= maxLines) return { lines, size };
+  }
+  return null;
+}

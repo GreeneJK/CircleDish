@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupCircles, groupTag, layoutMap, monogram, sharedPeople, sharedRecipeIds } from "../src/lib/circle-map.ts";
+import { fitLabel, groupCircles, groupTag, layoutMap, monogram, sharedPeople, sharedRecipeIds } from "../src/lib/circle-map.ts";
 
 const c = (id: string, members: string[], recipeIds: string[] = [], name = id) => ({ id, name, memberIds: ["me", ...members], recipeIds });
 
@@ -60,4 +60,18 @@ test("layout fits the width and places every circle once", () => {
   }
   assert.equal(l.pills.length, 2);
   assert.ok(l.aloneCaption);
+});
+
+test("circle names fit whole: wrapped, shrunk, or flagged for outside", () => {
+  assert.deepEqual(fitLabel("Jeremy & Kimberly", 92, 3), { lines: ["Jeremy &", "Kimberly"], size: 17 });
+  assert.deepEqual(fitLabel("The Greene's", 92, 3), { lines: ["The", "Greene's"], size: 17 });
+  const long = "The Extraordinarily Long-Named Grandparents Recipe Collection of Saint Paul";
+  assert.equal(fitLabel(long, 92, 3), null);
+  const out = fitLabel(long, 152, 8, [14, 13, 12], true)!;
+  assert.equal(out.lines.join(" "), long);
+  const word = "Supercalifragilisticexpialidocious";
+  assert.equal(fitLabel(word, 152, 8, [14, 13, 12]), null);
+  assert.equal(fitLabel(word, 152, 8, [14, 13, 12], true)!.lines.join(""), word);
+  // An 80-character name (the longest allowed) always fits outside.
+  assert.ok(fitLabel("W".repeat(80), 152, 8, [14, 13, 12], true));
 });
