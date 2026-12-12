@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
+import { foodIsCover } from "@/lib/cover";
 import { loadRecipe } from "@/lib/recipe-data";
 import { myCircles } from "@/lib/queries";
 import { ingredientsToText, stepsToText } from "@/lib/recipe";
@@ -41,6 +42,7 @@ export default async function EditRecipePage({ params, searchParams }: PageProps
         selectedCircles={data.circles.map((c) => c.id)}
         originals={data.originals.map((p) => ({ id: p.id, path: p.storage_path, url: p.url }))}
         foods={data.foods.map((p) => ({ id: p.id, path: p.storage_path, url: p.url }))}
+        initialFoodCover={foodIsCover([...data.originals, ...data.foods].sort((a, b) => a.position - b.position))}
         initial={{
           title: recipe.title,
           summary: recipe.summary ?? "",
