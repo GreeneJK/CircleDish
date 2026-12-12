@@ -70,6 +70,7 @@ export function RecipeEditor({
   visibilityLocked = false,
   originals = [],
   foods = [],
+  initialFoodCover = true,
   initialFlags = {},
   initialUnsure = [],
   initialChecks = [],
@@ -88,6 +89,8 @@ export function RecipeEditor({
   visibilityLocked?: boolean;
   originals?: PickedPhoto[];
   foods?: PickedPhoto[];
+  /** A food photo is the main picture rather than the original card. */
+  initialFoodCover?: boolean;
   initialFlags?: FieldFlags;
   initialUnsure?: string[];
   /** What the reader wants checked (cross-outs, substitutions). Shown while checking, never saved. */
@@ -110,6 +113,9 @@ export function RecipeEditor({
   const [foodPhotos, setFoodPhotos] = useState<PickedPhoto[]>(foods);
   // Bumped when a dish photo cut from the original is added, so the picker starts again with it.
   const [foodRound, setFoodRound] = useState(0);
+  const [foodCover, setFoodCover] = useState(initialFoodCover);
+  // Only worth asking when there's both a food photo and an original card that could be the picture (a PDF can't).
+  const askCover = foodPhotos.length > 0 && cardPhotos.some((p) => !isPdfPath(p.path));
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
   const [read, setRead] = useState(initiallyRead);
@@ -356,6 +362,25 @@ export function RecipeEditor({
               max={6}
               onChange={setFoodPhotos}
             />
+            {askCover && (
+              <label className="flex items-start gap-3">
+                <input type="hidden" name="cover_choice" value="1" />
+                <input
+                  type="checkbox"
+                  name="food_cover"
+                  value="1"
+                  checked={foodCover}
+                  onChange={(e) => setFoodCover(e.target.checked)}
+                  className="mt-1 size-5 accent-tomato"
+                />
+                <span>
+                  Use the food photo as the recipe&apos;s main picture
+                  <span className="block text-sm text-ink-soft">
+                    It replaces the original card at the top of the recipe&apos;s tile. The original stays with the recipe, further down its page.
+                  </span>
+                </span>
+              </label>
+            )}
           </section>
 
           {isAuthor && (

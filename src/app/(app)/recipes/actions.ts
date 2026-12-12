@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireMember } from "@/lib/auth";
+import { coverOrder } from "@/lib/cover";
 import { isOwnPath } from "@/lib/media";
 import { isPdfPath } from "@/lib/files";
 import { parseIngredients, parseSteps, parseTags } from "@/lib/recipe";
@@ -97,6 +98,19 @@ export async function saveRecipe(_: FormState, formData: FormData): Promise<Form
     ...foods.map((p) => ({ recipe_id: recipeId, kind: "food" as const, storage_path: p, uploaded_by: userId, position: pos++ })),
   ];
   if (photoRows.length) await supabase.from("recipe_photos").insert(photoRows);
+
+  // The "use the food photo as the main picture" box: put food photos or the original card first.
+  if (formData.get("cover_choice") === "1") {
+    const { data: photos } = await supabase
+      .from("recipe_photos")
+      .select("id, kind, storage_path, position")
+      .eq("recipe_id", recipeId)
+      .is("circle_id", null)
+      .order("position");
+    const ordered = coverOrder(photos ?? [], formData.get("food_cover") === "1");
+    const moves = ordered.map((p, i) => ({ id: p.id, position: i })).filter((m, i) => ordered[i].position !== m.position);
+    await Promise.all(moves.map((m) => supabase.from("recipe_photos").update({ position: m.position }).eq("id", m.id)));
+  }
 
   revalidatePath(`/recipes/${recipeId}`);
   revalidatePath("/recipes");
