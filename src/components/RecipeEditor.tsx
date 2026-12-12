@@ -10,6 +10,7 @@ import {
   draftFlags,
   draftGuesses,
   draftToFields,
+  foodPhotoSpot,
   normalizeDraft,
   unsureRanges,
   type CardDraft,
@@ -18,6 +19,7 @@ import {
   type FieldFlags,
 } from "@/lib/card-draft";
 import { isPdfPath } from "@/lib/files";
+import { DISH_PHOTO_NAME, extractFoodPhoto } from "@/lib/food-photo";
 
 export type EditorValues = DraftFields & { visibility: "private" | "shareable" };
 
@@ -105,6 +107,9 @@ export function RecipeEditor({
   const [checks, setChecks] = useState<CheckNote[]>(initialChecks);
   const [guesses, setGuesses] = useState<(keyof DraftFields)[]>(initialGuesses);
   const [cardPhotos, setCardPhotos] = useState<PickedPhoto[]>(originals);
+  const [foodPhotos, setFoodPhotos] = useState<PickedPhoto[]>(foods);
+  // Bumped when a dish photo cut from the original is added, so the picker starts again with it.
+  const [foodRound, setFoodRound] = useState(0);
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
   const [read, setRead] = useState(initiallyRead);
@@ -157,6 +162,12 @@ export function RecipeEditor({
         setChecks(applied.checks);
         setGuesses(applied.guesses);
         setRead(true);
+        const spot = foodPhotoSpot(draft.food_photo, fresh.length);
+        const food = spot && foodPhotos.length < 6 ? await extractFoodPhoto(fresh, spot, userId) : null;
+        if (food) {
+          setFoodPhotos((f) => [food, ...f]);
+          setFoodRound((n) => n + 1);
+        }
       }
     } catch (e) {
       setReadError(e instanceof Error && e.message ? e.message : "We couldn't read that. You can type it in below.");
@@ -335,7 +346,16 @@ export function RecipeEditor({
               <textarea id="origin_story" name="origin_story" value={v.origin_story} onChange={set("origin_story")} rows={5} className="field" placeholder="Grandma made this every Sunday after church…" />
               <p className="hint">The story, the original card and who it&apos;s from go everywhere the recipe goes.</p>
             </div>
-            <PhotoPicker name="food_photo" userId={userId} label="Photos of the food (optional)" initial={foods} max={6} />
+            <PhotoPicker
+              key={foodRound}
+              name="food_photo"
+              userId={userId}
+              label="Photos of the food (optional)"
+              hint={foodPhotos.some((p) => p.name === DISH_PHOTO_NAME) ? "We found a photo of the dish in the original and cut it out. Remove it if it's not right." : undefined}
+              initial={foodPhotos}
+              max={6}
+              onChange={setFoodPhotos}
+            />
           </section>
 
           {isAuthor && (

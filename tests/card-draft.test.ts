@@ -25,6 +25,7 @@ const draft = (over: Partial<CardDraft> = {}): CardDraft => ({
   unsure: ["ricotta"],
   check_notes: [],
   guessed: [],
+  food_photo: { found: false, file: 0, page: 0, left: 0, top: 0, width: 0, height: 0 },
   ...over,
 });
 
