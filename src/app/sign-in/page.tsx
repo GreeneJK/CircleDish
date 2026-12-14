@@ -9,7 +9,7 @@ import { signInWithGoogle } from "./actions";
 export const metadata: Metadata = { title: "Sign in" };
 
 const ERRORS: Record<string, string> = {
-  link: "That sign-in link has expired or was already used. Ask for a new one below.",
+  link: "That sign-in link was already used or has expired. Each link works once, so if you already tapped it, you're signed in on that device. To sign in here, ask for a new link below.",
   google: "Google sign-in didn't work. Try the email link instead.",
 };
 

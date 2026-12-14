@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { safeNext } from "@/lib/auth";
+import { cleanOtpCode, safeNext } from "@/lib/auth-links";
 import { siteUrl } from "@/lib/env";
 import type { FormState } from "@/components/FormMessage";
 
@@ -19,7 +19,23 @@ export async function sendMagicLink(_: FormState, formData: FormData): Promise<F
     if (error.status === 429) return { error: "Too many sign-in emails just now. Please wait a minute and try again." };
     return { error: "We couldn't send the email. Please try again." };
   }
-  return { ok: `Check your email. We sent a sign-in link to ${email.data}. You can close this page.` };
+  return { ok: email.data };
+}
+
+/** The 6-digit code from the same email: works when the link is opened somewhere else, or was already used up. */
+export async function verifyEmailCode(_: FormState, formData: FormData): Promise<FormState> {
+  const email = z.email().safeParse(String(formData.get("email") ?? "").trim().toLowerCase());
+  const token = cleanOtpCode(String(formData.get("code") ?? ""));
+  const next = safeNext(String(formData.get("next") ?? ""));
+  if (!email.success) return { error: "Please start again with your email address." };
+  if (!token) return { error: "Type the code from the email. It's the number under the button." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email: email.data, token, type: "email" });
+  if (error) {
+    if (error.status === 429) return { error: "Too many tries just now. Please wait a minute and try again." };
+    return { error: "That code didn't work. Check it, or use the code from the newest email." };
+  }
+  redirect(`/welcome?next=${encodeURIComponent(next)}`);
 }
 
 export async function signInWithGoogle(formData: FormData) {

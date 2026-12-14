@@ -4,6 +4,11 @@
 
   First-time sign-ins get this email instead of the "Magic Link" one. The sign-in page promises a
   "sign-in link", so the subject and heading say that too (muse AUTH-01).
+
+  Why the link goes to /auth/confirm with token_hash (not {{ .ConfirmationURL }}): the default link
+  uses PKCE, which only works in the browser that asked for it. Ask on a computer, tap the email on a
+  phone, and it fails as "expired". /auth/confirm verifies the token on the server, so the link works
+  on any device. The code is for signing in on the device that asked when the email is read elsewhere.
 -->
 <div style="font-family: Georgia, 'Times New Roman', serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #2b2420;">
   <h1 style="font-size: 26px; margin: 0 0 12px;">Your Circle Dish sign-in link</h1>
@@ -11,12 +16,16 @@
     Tap the button to sign in. Since this is your first time, it also confirms your email address.
   </p>
   <p style="margin: 0 0 24px;">
-    <a href="{{ .ConfirmationURL }}"
+    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}"
        style="display: inline-block; background: #b5452b; color: #ffffff; text-decoration: none; font-family: Arial, sans-serif; font-weight: bold; font-size: 17px; padding: 14px 24px; border-radius: 999px;">
       Sign in to Circle Dish
     </a>
   </p>
+  <p style="font-size: 16px; line-height: 1.5; margin: 0 0 8px;">
+    Signing in on a different phone or computer? Type this code on the Circle Dish sign-in page there:
+  </p>
+  <p style="font-family: Arial, sans-serif; font-size: 30px; font-weight: bold; letter-spacing: 6px; margin: 0 0 24px;">{{ .Token }}</p>
   <p style="font-size: 14px; line-height: 1.5; color: #6b605a; margin: 0;">
-    The link works once and expires in an hour. If you didn't ask to sign in, you can ignore this email.
+    The link and code work once and expire in an hour. If you didn't ask to sign in, you can ignore this email.
   </p>
 </div>

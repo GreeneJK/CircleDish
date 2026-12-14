@@ -1,15 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { safeNext } from "@/lib/auth";
+import { otpType, safeNext } from "@/lib/auth-links";
 
-// Handles both the PKCE code (magic link / Google) and token_hash links.
+// Handles the PKCE code (Google, and sign-in emails sent before the templates moved to /auth/confirm)
+// and token_hash links.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const next = safeNext(searchParams.get("next"));
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
+  const type = otpType(searchParams.get("type"));
   const supabase = await createClient();
 
   let ok = false;
@@ -18,6 +18,8 @@ export async function GET(request: NextRequest) {
   } else if (tokenHash && type) {
     ok = !(await supabase.auth.verifyOtp({ token_hash: tokenHash, type })).error;
   }
+  // A used or other-browser link, opened where the person is already signed in, just carries on.
+  if (!ok) ok = Boolean((await supabase.auth.getClaims()).data?.claims?.sub);
 
   if (!ok) {
     return NextResponse.redirect(new URL(`/sign-in?error=link&next=${encodeURIComponent(next)}`, origin));

@@ -30,8 +30,4 @@ export async function requireMember(next?: string) {
   return { userId: id, profile, supabase };
 }
 
-/** Only allow same-site relative redirects. */
-export function safeNext(next: string | null | undefined, fallback = "/home") {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  return next;
-}
+export { safeNext } from "@/lib/auth-links";
